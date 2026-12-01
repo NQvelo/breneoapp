@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNeedsProfileForMatching } from "@/hooks/useNeedsProfileForMatching";
+import { useUserSkillsForMatch } from "@/hooks/useUserSkillsForMatch";
 import { useTranslation } from "@/contexts/LanguageContext";
 import { filterHardSkills } from "@/utils/skillTestUtils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -110,43 +111,17 @@ const CoursesPage = () => {
   const t = useTranslation();
   const queryClient = useQueryClient();
   // State for user's top skills from test results
-  const [userTopSkills, setUserTopSkills] = useState<string[]>([]);
+  const { userSkills: userSkillsForMatch } = useUserSkillsForMatch(user?.id);
   const [allAtomsModalOpen, setAllAtomsModalOpen] = useState(false);
   const [sessionFilteredCourses, setSessionFilteredCourses] = useState<
     Course[]
   >(() => loadFilteredCoursesFromSession());
 
-  // Fetch user's top skills from test results (used only for match sorting)
-  useEffect(() => {
-    const fetchUserSkills = async () => {
-      if (!user) return;
-
-      try {
-        const response = await apiClient.get(
-          `/api/skilltest/results/?user=${user.id}`,
-        );
-        const payload = response.data;
-        const result = Array.isArray(payload)
-          ? payload[0]
-          : payload &&
-            typeof payload === "object" &&
-            Array.isArray((payload as { results?: unknown }).results)
-            ? (payload as { results: unknown[] }).results[0]
-            : payload;
-        const skillsJson =
-          result && typeof result === "object"
-            ? (result as { skills_json?: { tech?: Record<string, unknown> } })
-              .skills_json
-            : undefined;
-        const allSkills = Object.keys(skillsJson?.tech || {});
-        setUserTopSkills(filterHardSkills(allSkills).slice(0, 5));
-      } catch (error) {
-        console.error("Error fetching user skills:", error);
-      }
-    };
-
-    fetchUserSkills();
-  }, [user]);
+  // Use both profile skills and assessment skills for course relevance.
+  const userTopSkills = React.useMemo(
+    () => filterHardSkills(userSkillsForMatch).slice(0, 5),
+    [userSkillsForMatch],
+  );
 
   const isValidUUID = React.useCallback((value: unknown) => {
     if (typeof value !== "string") return false;

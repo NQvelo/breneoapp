@@ -7,7 +7,13 @@ import {
   toAtsRequestError,
   type SavedResumeResponse,
 } from "@/api/ats";
-import { ArrowRight, FileUp, Loader2, PencilLine } from "@/components/icons";
+import {
+  ArrowRight,
+  FileUp,
+  Loader2,
+  PencilLine,
+  Sparkles,
+} from "@/components/icons";
 import { resumeFileProblem } from "@/components/profile/cvDisplay";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage, useTranslation } from "@/contexts/LanguageContext";
@@ -42,6 +48,7 @@ export function DashboardProfileWelcome() {
   const copy = t.dashboard.profileWelcome;
   const cvCopy = t.settings.accountPage.cv;
   const profilePath = getLocalizedPath("/profile#experience", language);
+  const assessmentPath = getLocalizedPath("/skill-test", language);
   const userId = user?.id != null ? String(user.id) : "";
 
   const uploadFile = async (file: File) => {
@@ -99,17 +106,17 @@ export function DashboardProfileWelcome() {
     <section className="-mt-4 flex min-h-full flex-col bg-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mt-8 sm:px-8">
       <div className="mx-auto w-full max-w-6xl">
         <div className="mx-auto flex w-full max-w-3xl flex-col items-center px-3 pb-3 text-center sm:px-6 sm:pb-6">
-          <div className="w-full max-w-[300px] sm:max-w-[360px]">
+          <div className="w-full max-w-[240px] sm:max-w-[360px]">
             <img
               src={WELCOME_ILLUSTRATION_LIGHT}
               alt=""
-              className="mx-auto block h-auto max-h-[280px] w-full bg-transparent object-contain sm:max-h-[320px] dark:hidden"
+              className="mx-auto block h-auto max-h-[220px] w-full bg-transparent object-contain sm:max-h-[320px] dark:hidden"
               draggable={false}
             />
             <img
               src={WELCOME_ILLUSTRATION_DARK}
               alt=""
-              className="mx-auto hidden h-auto max-h-[280px] w-full bg-transparent object-contain sm:max-h-[320px] dark:block"
+              className="mx-auto hidden h-auto max-h-[220px] w-full bg-transparent object-contain sm:max-h-[320px] dark:block"
               draggable={false}
             />
           </div>
@@ -120,7 +127,26 @@ export function DashboardProfileWelcome() {
             {copy.subtitle}
           </p>
           <div className="mt-4 w-full sm:mt-6">
-            <div className="mx-auto grid w-full max-w-3xl gap-2 text-left sm:grid-cols-2 sm:gap-4">
+            <div className="mx-auto grid w-full max-w-3xl gap-2 text-left sm:grid-cols-3 sm:gap-4">
+              <Link to={assessmentPath} className={actionCardClass}>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
+                  <Sparkles className="h-5 w-5" />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 sm:mt-4">
+                    {copy.assessmentTitle}
+                  </h3>
+                  <p className="mt-0.5 text-sm leading-relaxed text-gray-600 dark:text-gray-300 sm:mt-1">
+                    {copy.assessmentBody}
+                  </p>
+                  <span className="mt-2 hidden items-center gap-1 text-sm font-semibold text-[#19B5FE] sm:mt-auto sm:inline-flex sm:pt-4">
+                    {copy.assessmentAction}
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#19B5FE] sm:hidden" />
+              </Link>
+
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}

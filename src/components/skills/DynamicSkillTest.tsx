@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext"; // corrected relative path
@@ -9,6 +10,58 @@ import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
+
+export function AssessmentFooter({ children }: { children: React.ReactNode }) {
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-[#eef3ff] dark:border-white/10 dark:bg-[#12141a]">
+      <div className="mx-auto flex max-w-xl items-center gap-3 px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function AssessmentOption({
+  label,
+  number,
+  selected,
+  onClick,
+}: {
+  label: string;
+  number: number;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={cn(
+        "flex w-full min-h-[4.5rem] items-center gap-4 rounded-3xl border bg-white px-5 py-5 text-left shadow-sm transition dark:bg-[#242424]",
+        selected
+          ? "border-breneo-blue ring-2 ring-breneo-blue/20"
+          : "border-transparent hover:border-breneo-blue/30",
+      )}
+    >
+      <span
+        className={cn(
+          "flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-xs font-medium",
+          selected
+            ? "bg-breneo-blue text-white"
+            : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300",
+        )}
+      >
+        {number}
+      </span>
+      <span className="text-base font-medium">{label}</span>
+    </button>
+  );
+}
 
 // Interfaces
 export interface Question {
@@ -95,11 +148,6 @@ export function DynamicSkillTest({
     null,
   );
   const [questionKey, setQuestionKey] = useState(0);
-  const [showMotivationalAfterCareer, setShowMotivationalAfterCareer] =
-    useState(false);
-  const [showMotivationalAfterTech, setShowMotivationalAfterTech] =
-    useState(false);
-
   const numQuestions = 5;
 
   // Loading messages to display during calculation
@@ -288,16 +336,10 @@ export function DynamicSkillTest({
       setCareerIndex(careerIndex + 1);
       setQuestionKey((prev) => prev + 1);
     } else {
-      setShowMotivationalAfterCareer(true);
+      setPhase("assessment");
+      void startAssessments();
       setQuestionKey((prev) => prev + 1);
     }
-  };
-
-  const handleContinueAfterCareer = () => {
-    setShowMotivationalAfterCareer(false);
-    setPhase("assessment");
-    startAssessments();
-    setQuestionKey((prev) => prev + 1);
   };
 
   // Start tech & soft assessments
@@ -382,7 +424,7 @@ export function DynamicSkillTest({
       //   Object.keys(softQuestion || {})
       // );
 
-      // Store first question in session for later use (after motivational screen)
+      // Store first question in session for use after the technical assessment.
       const softSessionWithQuestion = {
         ...softRes.data,
         first_question: softQuestion,
@@ -414,8 +456,8 @@ export function DynamicSkillTest({
       } else {
         setTechDone(true);
         setCurrentTechQ(null);
-        setShowMotivationalAfterTech(true);
         setQuestionKey((prev) => prev + 1);
+        void loadSoftQuestions();
       }
     } catch (err) {
       console.error(err);
@@ -476,10 +518,8 @@ export function DynamicSkillTest({
     }
   };
 
-  const handleContinueAfterTech = async () => {
-    setShowMotivationalAfterTech(false);
-    await finishTechAssessment();
-    // Get first soft question after motivational screen
+  const loadSoftQuestions = async () => {
+    void finishTechAssessment();
     if (softSession) {
       try {
         // Check if soft session has first question stored
@@ -721,145 +761,44 @@ export function DynamicSkillTest({
   }, [techDone, softDone, results, user]);
 
   // ----- RENDER LOGIC -----
-  // Motivational screen after career questions
-  if (showMotivationalAfterCareer) {
-    return (
-      <div
-        key={questionKey}
-        className="flex flex-col h-full md:h-auto animate-in fade-in duration-500"
-      >
-        <div className="flex-1 flex flex-col items-center justify-center text-center">
-          <div className="w-32 h-32 md:w-40 md:h-40 mx-auto mb-8 flex items-center justify-center">
-            <Award className="w-32 h-32 md:w-40 md:h-40 text-[#01bfff] dark:text-[#5AC9F8]" />
-          </div>
-          <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-foreground mb-4">
-            Great Job! 🎉
-          </h2>
-          <p className="text-base md:text-lg text-gray-600 dark:text-muted-foreground max-w-2xl mx-auto leading-relaxed mb-2">
-            You've completed the interest assessment. Now let's evaluate your
-            technical skills.
-          </p>
-          <p className="text-base md:text-lg text-gray-600 dark:text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Take your time and answer honestly - this helps us find the perfect
-            role for you.
-          </p>
-        </div>
-        <div className="mt-auto md:mt-8 w-full flex justify-center">
-          <Button
-            onClick={handleContinueAfterCareer}
-            className="w-full md:w-full px-12 text-white font-medium rounded-2xl bg-gradient-to-br from-[#01bfff] to-[#0088cc] hover:opacity-90 h-12 text-base transition-all duration-300 hover:scale-105 active:scale-95"
-          >
-            Continue
-            <ChevronRight className="h-4 w-4 ml-2" />
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  // Motivational screen after tech skills
-  if (showMotivationalAfterTech) {
-    return (
-      <div
-        key={questionKey}
-        className="flex flex-col h-full md:h-auto animate-in fade-in duration-500"
-      >
-        <div className="flex-1 flex flex-col items-center justify-center text-center">
-          <div className="w-32 h-32 md:w-40 md:h-40 mx-auto mb-8 flex items-center justify-center">
-            <CheckCircle2 className="w-32 h-32 md:w-40 md:h-40 text-green-500 dark:text-green-400" />
-          </div>
-          <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-foreground mb-4">
-            Excellent Progress! ✨
-          </h2>
-          <p className="text-base md:text-lg text-gray-600 dark:text-muted-foreground max-w-2xl mx-auto leading-relaxed mb-2">
-            You've finished the technical skills assessment. Well done!
-          </p>
-          <p className="text-base md:text-lg text-gray-600 dark:text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Just one more section - let's explore your soft skills and
-            communication abilities.
-          </p>
-        </div>
-        <div className="mt-auto md:mt-8 w-full flex justify-center">
-          <Button
-            onClick={handleContinueAfterTech}
-            className="w-full md:w-full px-12 text-white font-medium rounded-2xl bg-gradient-to-br from-[#01bfff] to-[#0088cc] hover:opacity-90 h-12 text-base transition-all duration-300 hover:scale-105 active:scale-95"
-          >
-            Continue
-            <ChevronRight className="h-4 w-4 ml-2" />
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
   if (phase === "career" && careerQuestions.length > 0) {
     const q = careerQuestions[careerIndex];
     return (
       <div
         key={questionKey}
-        className="flex flex-col h-full md:h-auto animate-in fade-in duration-500"
+        className="flex min-h-full flex-col pb-24 animate-in fade-in duration-500"
       >
         <div className="flex-1">
-          <h2 className="mt-2 mb-4 text-xl font-semibold text-gray-800 dark:text-foreground">
+          <h2 className="mb-0 mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             {q.text}
           </h2>
-          <div className="space-y-3">
+          <div className="space-y-3 pt-6">
             {q.options.map((opt: CareerOption, index: number) => {
-              const letter = String.fromCharCode(65 + index); // A, B, C, D
               const isSelected = selectedCareerAnswer === opt.text;
               return (
-                <button
+                <AssessmentOption
                   key={opt.id}
-                  className={`w-full px-5 py-4 rounded-lg border block transition-all ${
-                    isSelected
-                      ? "bg-[#00afea]/10 dark:bg-[#00afea]/20 border-[#00afea] dark:border-[#5AC9F8]"
-                      : "bg-[#eff9fc] dark:bg-[rgba(26,38,51,0.3)] border-blue-200 dark:border-gray-700 hover:border-[#00afea]/50 dark:hover:border-[#00afea]"
-                  }`}
+                  label={opt.text}
+                  number={index + 1}
+                  selected={isSelected}
                   onClick={() => selectCareerAnswer(opt)}
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`w-6 h-6 rounded-[6px] flex items-center justify-center flex-shrink-0 ${
-                        isSelected
-                          ? "bg-[#00afea] dark:bg-[#5AC9F8]"
-                          : "bg-white dark:bg-gray-800"
-                      }`}
-                    >
-                      <span
-                        className={`text-xs font-medium ${
-                          isSelected
-                            ? "text-white"
-                            : "text-gray-600 dark:text-gray-300"
-                        }`}
-                      >
-                        {letter}
-                      </span>
-                    </div>
-                    <span
-                      className={`flex-1 text-left ${
-                        isSelected
-                          ? "text-[#00afea] dark:text-[#5AC9F8] font-medium"
-                          : "text-gray-700 dark:text-foreground"
-                      }`}
-                    >
-                      {opt.text}
-                    </span>
-                  </div>
-                </button>
+                />
               );
             })}
           </div>
         </div>
-        <div className="mt-auto md:mt-8 flex justify-end">
+        <AssessmentFooter>
           <Button
+            type="button"
             onClick={submitCareerAnswer}
             disabled={!selectedCareerAnswer}
-            className="w-full md:w-auto h-14 bg-[#00BFFF] text-white hover:bg-[#00BFFF]/90 flex items-center justify-center gap-2 px-8"
+            fullWidth
+            className="h-auto min-h-14 whitespace-normal rounded-2xl px-4 py-3 text-center text-sm leading-snug sm:text-base"
           >
             Next
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight />
           </Button>
-        </div>
+        </AssessmentFooter>
       </div>
     );
   }
@@ -872,7 +811,7 @@ export function DynamicSkillTest({
       softSession: softSession,
     });
     return (
-      <div className="p-8 max-w-xl mx-auto mb-8 bg-white dark:bg-card rounded-md  text-center dark:text-foreground">
+      <div className="mx-auto mb-8 w-full max-w-xl py-8 text-center text-slate-600 dark:text-slate-300">
         Loading assessments...
       </div>
     );
@@ -892,74 +831,44 @@ export function DynamicSkillTest({
     return (
       <div
         key={questionKey}
-        className="flex flex-col h-full md:h-auto animate-in fade-in duration-500"
+        className="flex min-h-full flex-col pb-24 animate-in fade-in duration-500"
       >
         <div className="flex-1">
           {/* <h2 className="text-xl font-bold mb-2">⚡ Tech Question</h2> */}
-          <p className="text-xl font-semibold text-gray-800 dark:text-foreground mb-4">
+          <p className="mb-0 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             {currentTechQ.text}
           </p>
-          <div className="space-y-3">
+          <div className="space-y-3 pt-6">
             {[1, 2, 3, 4].map((i) => {
               const option = currentTechQ[`option${i}`];
               if (option) {
-                const letter = String.fromCharCode(64 + i); // A, B, C, D
                 const isSelected = selectedTechAnswer === option;
                 return (
-                  <button
+                  <AssessmentOption
                     key={i}
-                    className={`w-full px-5 py-4 rounded-lg border block transition-all ${
-                      isSelected
-                        ? "bg-[#00afea]/10 dark:bg-[#00afea]/20 border-[#00afea] dark:border-[#5AC9F8]"
-                        : "bg-[#eff9fc] dark:bg-muted border-blue-200 dark:border-border hover:border-[#00afea]/50 dark:hover:border-[#00afea]"
-                    }`}
+                    label={option}
+                    number={i}
+                    selected={isSelected}
                     onClick={() => setSelectedTechAnswer(option)}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`w-6 h-6 rounded-[6px] flex items-center justify-center flex-shrink-0 ${
-                          isSelected
-                            ? "bg-[#00afea] dark:bg-[#5AC9F8]"
-                            : "bg-white dark:bg-gray-800"
-                        }`}
-                      >
-                        <span
-                          className={`text-xs font-medium ${
-                            isSelected
-                              ? "text-white"
-                              : "text-gray-600 dark:text-gray-300"
-                          }`}
-                        >
-                          {letter}
-                        </span>
-                      </div>
-                      <span
-                        className={`flex-1 text-left ${
-                          isSelected
-                            ? "text-[#00afea] dark:text-[#5AC9F8] font-medium"
-                            : "text-gray-700 dark:text-foreground"
-                        }`}
-                      >
-                        {option}
-                      </span>
-                    </div>
-                  </button>
+                  />
                 );
               }
               return null;
             })}
           </div>
         </div>
-        <div className="mt-auto md:mt-8 flex justify-end">
+        <AssessmentFooter>
           <Button
+            type="button"
             onClick={submitTechAnswer}
             disabled={!selectedTechAnswer}
-            className="w-full md:w-auto h-14 bg-[#00BFFF] text-white hover:bg-[#00BFFF]/90 flex items-center justify-center gap-2 px-8"
+            fullWidth
+            className="h-auto min-h-14 whitespace-normal rounded-2xl px-4 py-3 text-center text-sm leading-snug sm:text-base"
           >
             Next
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight />
           </Button>
-        </div>
+        </AssessmentFooter>
       </div>
     );
   }
@@ -1023,74 +932,44 @@ export function DynamicSkillTest({
     return (
       <div
         key={questionKey}
-        className="flex flex-col h-full md:h-auto animate-in fade-in duration-500"
+        className="flex min-h-full flex-col pb-24 animate-in fade-in duration-500"
       >
         <div className="flex-1">
           {/* <h2 className="text-xl font-bold mb-2">🌟 Soft Skills Question</h2> */}
-          <p className="text-xl font-semibold text-gray-800 dark:text-foreground mb-4">
+          <p className="mb-0 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             {questionText}
           </p>
-          <div className="space-y-3">
+          <div className="space-y-3 pt-6">
             {[1, 2, 3, 4].map((i) => {
               const option = currentSoftQ[`option${i}`];
               if (option) {
-                const letter = String.fromCharCode(64 + i); // A, B, C, D
                 const isSelected = selectedSoftAnswer === option;
                 return (
-                  <button
+                  <AssessmentOption
                     key={i}
-                    className={`w-full px-5 py-4 rounded-lg border block transition-all ${
-                      isSelected
-                        ? "bg-[#00afea]/10 dark:bg-[#00afea]/20 border-[#00afea] dark:border-[#5AC9F8]"
-                        : "bg-[#eff9fc] dark:bg-muted border-blue-200 dark:border-border hover:border-[#00afea]/50 dark:hover:border-[#00afea]"
-                    }`}
+                    label={option}
+                    number={i}
+                    selected={isSelected}
                     onClick={() => setSelectedSoftAnswer(option)}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`w-6 h-6 rounded-[6px] flex items-center justify-center flex-shrink-0 ${
-                          isSelected
-                            ? "bg-[#00afea] dark:bg-[#5AC9F8]"
-                            : "bg-white dark:bg-gray-800"
-                        }`}
-                      >
-                        <span
-                          className={`text-xs font-medium ${
-                            isSelected
-                              ? "text-white"
-                              : "text-gray-600 dark:text-gray-300"
-                          }`}
-                        >
-                          {letter}
-                        </span>
-                      </div>
-                      <span
-                        className={`flex-1 text-left ${
-                          isSelected
-                            ? "text-[#00afea] dark:text-[#5AC9F8] font-medium"
-                            : "text-gray-700 dark:text-foreground"
-                        }`}
-                      >
-                        {option}
-                      </span>
-                    </div>
-                  </button>
+                  />
                 );
               }
               return null;
             })}
           </div>
         </div>
-        <div className="mt-auto md:mt-8 flex justify-end">
+        <AssessmentFooter>
           <Button
+            type="button"
             onClick={submitSoftAnswer}
             disabled={!selectedSoftAnswer}
-            className="w-full md:w-auto h-14 bg-[#00BFFF] text-white hover:bg-[#00BFFF]/90 flex items-center justify-center gap-2 px-8"
+            fullWidth
+            className="h-auto min-h-14 whitespace-normal rounded-2xl px-4 py-3 text-center text-sm leading-snug sm:text-base"
           >
             Next
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight />
           </Button>
-        </div>
+        </AssessmentFooter>
       </div>
     );
   }
@@ -1131,7 +1010,7 @@ export function DynamicSkillTest({
           <div className="w-32 h-32 mx-auto mb-8 flex items-center justify-center">
             <Award className="w-32 h-32 text-green-500 dark:text-green-400 animate-pulse" />
           </div>
-          <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-foreground mb-4">
+          <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white mb-4">
             Test Completed! 🎉
           </h2>
           <p className="text-base md:text-lg text-gray-600 dark:text-muted-foreground">
@@ -1143,7 +1022,7 @@ export function DynamicSkillTest({
   }
 
   return (
-    <div className="p-8 max-w-xl mx-auto mb-8 bg-white dark:bg-card rounded-md border border-gray-200 dark:border-border text-center dark:text-foreground">
+    <div className="mx-auto mb-8 w-full max-w-xl py-8 text-center text-slate-600 dark:text-slate-300">
       Loading...
     </div>
   );

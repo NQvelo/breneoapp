@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  AssessmentFooter,
   DynamicSkillTest,
   Question,
 } from "@/components/skills/DynamicSkillTest";
@@ -57,7 +58,7 @@ const ProgressBar = ({
               ? "bg-green-500 dark:bg-green-600"
               : isActive
                 ? "bg-[#01bfff]"
-                : "bg-gray-200 dark:bg-gray-700"
+                : "bg-white dark:bg-white/15"
           }`}
         ></div>
         <span
@@ -93,16 +94,16 @@ const StartScreen = ({ onStart }: { onStart: () => void }) => {
       <div className="flex-1 flex flex-col items-center justify-center text-center">
         <div className="w-40 h-40 md:w-56 md:h-56 mx-auto mb-8 flex items-center justify-center transition-all duration-500">
           <img
-            src="/lovable-uploads/3dicons-target-dynamic-color.png"
-            alt="Target"
+            src="/lovable-uploads/3dicons-puzzle-dynamic-color.png"
+            alt="Puzzle"
             className="w-40 h-40 md:w-56 md:h-56 object-contain transition-transform duration-500 hover:scale-105"
           />
         </div>
 
-        <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-foreground mb-4 transition-opacity duration-500">
+        <h1 className="mb-4 text-3xl font-bold tracking-tight text-slate-900 transition-opacity duration-500 dark:text-white">
           Skill Assessment Test
         </h1>
-        <p className="text-base md:text-lg text-gray-600 dark:text-muted-foreground max-w-2xl mx-auto leading-relaxed transition-opacity duration-500">
+        <p className="mx-auto max-w-2xl text-base leading-relaxed text-slate-600 transition-opacity duration-500 dark:text-slate-300">
           Discover your strengths and unlock personalized career opportunities.
           Our comprehensive assessment evaluates your technical skills, soft
           skills, and career interests to provide tailored recommendations.
@@ -110,14 +111,16 @@ const StartScreen = ({ onStart }: { onStart: () => void }) => {
       </div>
 
       {/* Start Button */}
-      <div className="mt-auto md:mt-8 w-full flex justify-center">
+      <AssessmentFooter>
         <Button
-          className="w-full md:w-full px-12 text-white font-medium rounded-2xl bg-gradient-to-br from-[#01bfff] to-[#0088cc] hover:opacity-90 h-12 text-base transition-all duration-300 hover:scale-105 active:scale-95"
+          type="button"
+          fullWidth
+          className="h-auto min-h-14 whitespace-normal rounded-2xl px-4 py-3 text-center text-sm leading-snug sm:text-base"
           onClick={onStart}
         >
           Start the Test
         </Button>
-      </div>
+      </AssessmentFooter>
     </div>
   );
 };
@@ -160,7 +163,7 @@ const SkillTestPage = () => {
   if (!testStarted) {
     return (
       <DashboardLayout {...layoutProps}>
-        <div className="flex flex-col h-full w-full bg-[#efefef] dark:bg-[#181818] animate-in fade-in duration-500">
+        <div className="flex h-full w-full flex-col bg-[#eef3ff] text-slate-900 animate-in fade-in duration-500 dark:bg-[#12141a] dark:text-white">
           {/* Header: Logo, Progress Bar, Cancel Button - Same structure as test screen */}
           <div className="w-full grid grid-cols-[1fr_auto_1fr] md:grid-cols-3 items-center px-6 py-6 md:px-8 md:py-6 transition-all duration-300">
             {/* Breneo Logo - Left Column */}
@@ -211,20 +214,23 @@ const SkillTestPage = () => {
             {/* Cancel Button - Right Column */}
             <div className="flex justify-end items-center">
               <Button
+                type="button"
                 variant="ghost"
+                size="icon"
                 onClick={handleCancel}
-                className="h-10 w-10 md:h-10 md:w-auto md:px-3 rounded-full bg-gray-200 dark:bg-border/50 hover:bg-gray-300 dark:hover:bg-border/70 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 text-sm font-medium flex items-center justify-center gap-2 transition-colors p-0"
+                aria-label={t.common.cancel}
+                title={t.common.cancel}
+                className="rounded-full bg-gray-200 text-gray-500 transition-colors hover:bg-gray-300 hover:text-gray-700 dark:bg-border/50 dark:text-gray-400 dark:hover:bg-border/70 dark:hover:text-gray-200"
               >
                 <X className="h-4 w-4" />
-                <span className="hidden md:inline">{t.common.cancel}</span>
               </Button>
             </div>
           </div>
 
           {/* Content - Same container as test screen */}
-          <div className="flex-1 w-full overflow-y-auto px-[15px] pb-[15px] pt-2">
-            <div className="h-full w-full rounded-lg bg-white dark:bg-[#242424] p-8 md:py-8 md:px-[15rem] flex flex-col justify-center md:justify-center transition-opacity duration-500">
-              <div className="max-w-xl mx-auto w-full h-full md:h-auto flex flex-col">
+          <div className="w-full flex-1 overflow-y-auto px-5 pb-28 pt-6">
+            <div className="mx-auto flex h-full min-h-full w-full max-w-xl flex-col justify-center transition-opacity duration-500">
+              <div className="w-full flex-1 md:h-auto">
                 <StartScreen onStart={() => setTestStarted(true)} />
               </div>
             </div>
@@ -262,24 +268,26 @@ const SkillTestPage = () => {
           </Drawer>
         ) : (
           <Dialog open={isCancelModalOpen} onOpenChange={setIsCancelModalOpen}>
-            <DialogContent className="gap-0">
+            <DialogContent className="max-w-sm gap-0">
               <DialogHeader>
                 <DialogTitle>Are you sure?</DialogTitle>
               </DialogHeader>
               <p className="px-0 text-sm text-gray-600 dark:text-gray-400">
                 Your progress will be lost if you exit the test.
               </p>
-              <DialogFooter className="flex flex-col gap-2 pt-10">
+              <DialogFooter className="flex flex-col gap-2 pt-10 sm:flex-col sm:space-x-0">
                 <Button
+                  type="button"
                   onClick={handleStayHere}
-                  className="w-full bg-primary hover:opacity-90"
+                  fullWidth
                 >
                   Stay Here
                 </Button>
                 <Button
+                  type="button"
                   onClick={handleConfirmExit}
                   variant="ghost"
-                  className="w-full border-0"
+                  fullWidth
                 >
                   Exit
                 </Button>
@@ -293,7 +301,7 @@ const SkillTestPage = () => {
 
   return (
     <DashboardLayout {...layoutProps}>
-      <div className="flex flex-col h-full w-full bg-[#F8F9FA] dark:bg-[#181818] animate-in fade-in duration-500">
+      <div className="flex h-full w-full flex-col bg-[#eef3ff] text-slate-900 animate-in fade-in duration-500 dark:bg-[#12141a] dark:text-white">
         {/* Header: Logo, Progress Bar, Cancel Button */}
         <div className="w-full grid grid-cols-[1fr_auto_1fr] md:grid-cols-3 items-center px-6 py-6 md:px-8 md:py-6 transition-all duration-300">
           {/* Breneo Logo - Left Column */}
@@ -348,20 +356,23 @@ const SkillTestPage = () => {
           {/* Cancel Button - Right Column */}
           <div className="flex justify-end items-center">
             <Button
+              type="button"
               variant="ghost"
+              size="icon"
               onClick={handleCancel}
-              className="h-10 w-10 md:h-10 md:w-auto md:px-3 rounded-full bg-gray-200 dark:bg-border/50 hover:bg-gray-300 dark:hover:bg-border/70 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 text-sm font-medium flex items-center justify-center gap-2 transition-colors p-0"
+              aria-label={t.common.cancel}
+              title={t.common.cancel}
+              className="rounded-full bg-gray-200 text-gray-500 transition-colors hover:bg-gray-300 hover:text-gray-700 dark:bg-border/50 dark:text-gray-400 dark:hover:bg-border/70 dark:hover:text-gray-200"
             >
               <X className="h-4 w-4" />
-              <span className="hidden md:inline">{t.common.cancel}</span>
             </Button>
           </div>
         </div>
 
         {/* Test Content - Fully Stretched */}
-        <div className="flex-1 w-full overflow-y-auto px-[15px] pb-[15px] pt-2">
-          <div className="h-full w-full rounded-lg bg-white dark:bg-[#242424] p-8 md:py-8 md:px-[15rem] flex flex-col justify-center md:justify-center transition-opacity duration-500">
-            <div className="max-w-xl mx-auto w-full h-full md:h-auto flex flex-col transition-all duration-500">
+        <div className="w-full flex-1 overflow-y-auto px-5 pb-28 pt-6">
+          <div className="mx-auto flex h-full min-h-full w-full max-w-xl flex-col justify-start transition-opacity duration-500">
+            <div className="w-full flex-1 md:h-auto transition-all duration-500">
               <DynamicSkillTest
                 onPhaseChange={setPhase}
                 onTechQChange={setCurrentTechQ}
@@ -403,24 +414,26 @@ const SkillTestPage = () => {
         </Drawer>
       ) : (
         <Dialog open={isCancelModalOpen} onOpenChange={setIsCancelModalOpen}>
-          <DialogContent className="gap-0">
+          <DialogContent className="max-w-sm gap-0">
             <DialogHeader>
               <DialogTitle className="text-center">Are you sure?</DialogTitle>
             </DialogHeader>
             <p className="text-center text-sm text-gray-600 dark:text-gray-400">
               Your progress will be lost if you exit the test.
             </p>
-            <DialogFooter className="flex flex-col gap-2 pt-10">
+            <DialogFooter className="flex flex-col gap-2 pt-10 sm:flex-col sm:space-x-0">
               <Button
+                type="button"
                 onClick={handleStayHere}
-                className="w-full bg-primary hover:opacity-90"
+                fullWidth
               >
                 Stay Here
               </Button>
               <Button
+                type="button"
                 onClick={handleConfirmExit}
                 variant="ghost"
-                className="w-full border-0"
+                fullWidth
               >
                 Exit
               </Button>

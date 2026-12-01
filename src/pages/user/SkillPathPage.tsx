@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { MobileBottomDockExtension } from "@/components/layout/mobileBottomDock";
 import { useAuth } from "@/contexts/AuthContext";
+import { useUserSkillsForMatch } from "@/hooks/useUserSkillsForMatch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -527,6 +528,8 @@ const generateJobPaths = (
 
 const SkillPathPage = () => {
   const { user } = useAuth();
+  const { userSkills: userSkillsForMatch, isLoadingUserSkills } =
+    useUserSkillsForMatch(user?.id);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
@@ -838,7 +841,12 @@ const SkillPathPage = () => {
           const paths = generateJobPaths(sortedTechSkills);
 
           // Get tech skills for job filtering (use tech skills only, not soft skills)
-          const techSkillsList = Object.keys(skillsJson.tech || {});
+          const techSkillsList = [
+            ...new Set([
+              ...Object.keys(skillsJson.tech || {}),
+              ...userSkillsForMatch,
+            ]),
+          ];
 
           // Fetch user country first, then calculate salaries synchronously
           const country = await fetchUserCountry();
@@ -1053,7 +1061,12 @@ const SkillPathPage = () => {
       const paths = generateJobPaths(sortedHardSkills);
 
       // Get hard/tech skills for job filtering (exclude soft skills)
-      const hardSkillsList = sortedHardSkills.map((s) => s.skill);
+      const hardSkillsList = [
+        ...new Set([
+          ...sortedHardSkills.map((s) => s.skill),
+          ...userSkillsForMatch,
+        ]),
+      ];
 
       // Fetch user country first, then calculate salaries synchronously
       const country = await fetchUserCountry();
@@ -1192,6 +1205,7 @@ const SkillPathPage = () => {
     }
   }, [
     user,
+    userSkillsForMatch,
     fetchUserCountry,
     calculateSalariesForJobPaths,
     fetchJobsForJobPaths,
@@ -1204,10 +1218,11 @@ const SkillPathPage = () => {
       navigate("/auth/login");
       return;
     }
+    if (isLoadingUserSkills) return;
     // console.log("✅ User found, loading skill data");
     loadSkillData();
     fetchUserCountry();
-  }, [user, navigate, loadSkillData, fetchUserCountry]);
+  }, [user, isLoadingUserSkills, navigate, loadSkillData, fetchUserCountry]);
 
   const getCourseRecommendations = async (
     skills: string[],
@@ -1218,7 +1233,7 @@ const SkillPathPage = () => {
       const { data: courses, error } = await supabase
         .from("courses")
         .select("*")
-        .or(skills.map((skill) => `required_skills.cs.{${skill}}`).join(","))
+        .overlaps("required_skills", skills)
         .limit(6);
 
       if (error) throw error;

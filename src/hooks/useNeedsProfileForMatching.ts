@@ -2,6 +2,7 @@ import axios from "axios";
 import { useQuery } from "@tanstack/react-query";
 import { getMyResume, type SavedResumeResponse } from "@/api/ats";
 import { profileApi } from "@/api/profile";
+import { fetchSkillTestSkillNames } from "@/hooks/useUserSkillsForMatch";
 
 const emptyResume: SavedResumeResponse = {
   resume: null,
@@ -25,9 +26,8 @@ const freshServerCheck = {
 };
 
 /**
- * Home, Jobs, and Growth show only the welcome screen when the server
- * has no saved CV and no work experience. Signup answers on this device
- * do not count.
+ * Matching pages show the welcome screen only when the user has no saved CV,
+ * work experience, or skills from their profile or assessment.
  */
 export function useNeedsProfileForMatching(userId: string | number | undefined) {
   const enabled = userId != null && userId !== "";
@@ -73,20 +73,38 @@ export function useNeedsProfileForMatching(userId: string | number | undefined) 
     enabled,
   });
 
-  const isCheckingProfile =
-    enabled && (resumeQuery.isPending || experiencesQuery.isPending);
+  const skillTestQuery = useQuery({
+    queryKey: ["userSkills", userId],
+    queryFn: () => fetchSkillTestSkillNames(userId!),
+    enabled,
+  });
 
-  const gateFailed = resumeQuery.isError || experiencesQuery.isError;
+  const isCheckingProfile =
+    enabled &&
+    (resumeQuery.isPending ||
+      experiencesQuery.isPending ||
+      skillsQuery.isPending ||
+      skillTestQuery.isPending);
+
+  const gateFailed =
+    resumeQuery.isError ||
+    experiencesQuery.isError ||
+    skillsQuery.isError ||
+    skillTestQuery.isError;
 
   const hasResume = Boolean(resumeQuery.data?.resume);
   const hasExperience = (experiencesQuery.data?.length ?? 0) > 0;
+  const hasSkills =
+    (skillsQuery.data?.length ?? 0) > 0 ||
+    (skillTestQuery.data?.length ?? 0) > 0;
 
   const showProfileWelcome =
     enabled &&
     !isCheckingProfile &&
     !gateFailed &&
     !hasResume &&
-    !hasExperience;
+    !hasExperience &&
+    !hasSkills;
 
   return {
     isCheckingProfile,

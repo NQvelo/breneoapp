@@ -28,15 +28,17 @@ export function isNumericJobId(jobId: string | number | null | undefined): boole
 export async function fetchMyJobMatches(
   scope: JobMatchScope,
   limit: number,
+  skills: string[] = [],
 ): Promise<ApiJobMatch[]> {
   const { data } = await apiClient.get<ApiJobMatch[]>("/api/me/job-matches/", {
-    params: { scope, limit },
+    params: { scope, limit, skills: joinList(skills) },
   });
   return Array.isArray(data) ? data : [];
 }
 
 export interface JobMatchSearchParams {
   query?: string;
+  skills?: string[];
   titles?: string[];
   cities?: string[];
   locationCountries?: string[];
@@ -64,6 +66,7 @@ export async function fetchMyJobMatchSearch(
   const { data } = await apiClient.get<ApiJobMatch[]>("/api/me/job-matches/search/", {
     params: {
       query: params.query?.trim() || undefined,
+      skills: joinList(params.skills),
       title: joinList(params.titles),
       city: joinList(params.cities),
       location_country: joinList(params.locationCountries),
@@ -81,11 +84,13 @@ export async function fetchMyJobMatchSearch(
 /** Score for one job. Same integer the list uses. */
 export async function fetchMyJobMatch(
   jobId: string | number,
+  skills: string[] = [],
 ): Promise<ApiJobMatch | null> {
   if (!isNumericJobId(jobId)) return null;
   try {
     const { data } = await apiClient.get<ApiJobMatch>(
       `/api/me/job-matches/${jobId}/`,
+      { params: { skills: joinList(skills) } },
     );
     if (!data || typeof data.match_percent !== "number") return null;
     return data;

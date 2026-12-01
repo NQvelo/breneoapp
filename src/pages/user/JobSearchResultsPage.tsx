@@ -16,6 +16,7 @@ import { RadialProgress } from "@/components/ui/radial-progress";
 import { CompanyLogo } from "@/components/jobs/CompanyLogo";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
+import { useUserSkillsForMatch } from "@/hooks/useUserSkillsForMatch";
 import {
   Search,
   Bookmark,
@@ -299,12 +300,13 @@ const generateMatchExplanation = (
 
 const JobSearchResultsPage = () => {
   const { user } = useAuth();
+  const { userSkills, isLoadingUserSkills } = useUserSkillsForMatch(user?.id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const isMobile = useMobile();
   const [isFilterModalOpen, setFilterModalOpen] = useState(false);
-  const [userTopSkills, setUserTopSkills] = useState<string[]>([]);
+  const userTopSkills = userSkills;
   const t = useTranslation();
   const { language } = useLanguage();
 
@@ -362,36 +364,6 @@ const JobSearchResultsPage = () => {
     enabled: !!user,
   });
 
-  // Interest chips come from the skill test stored on breneo-api.
-  useEffect(() => {
-    const fetchUserSkills = async () => {
-      if (!user) return;
-      try {
-        const response = await apiClient.get(
-          `/api/skilltest/results/?user=${user.id}`,
-        );
-        const payload = response.data;
-        const result = Array.isArray(payload)
-          ? payload[0]
-          : payload &&
-              typeof payload === "object" &&
-              Array.isArray((payload as { results?: unknown }).results)
-            ? (payload as { results: unknown[] }).results[0]
-            : payload;
-        const skillsJson =
-          result && typeof result === "object"
-            ? (result as { skills_json?: { tech?: Record<string, unknown> } })
-                .skills_json
-            : undefined;
-        setUserTopSkills(Object.keys(skillsJson?.tech || {}));
-      } catch (error) {
-        console.error("Error fetching user skills:", error);
-        setUserTopSkills([]);
-      }
-    };
-    fetchUserSkills();
-  }, [user]);
-
   const filtersKey = useMemo(
     () =>
       JSON.stringify({
@@ -423,10 +395,11 @@ const JobSearchResultsPage = () => {
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["job-match-search", user?.id, searchTerm, filtersKey],
+    queryKey: ["job-match-search", user?.id, searchTerm, filtersKey, userSkills],
     queryFn: () =>
       fetchMyJobMatchSearch({
         query: searchTerm,
+        skills: userSkills,
         titles: allInterestsSelected ? [] : activeFilters.skills,
         cities: activeFilters.countries
           .map((id) => georgianCityApiName(id))
@@ -442,7 +415,7 @@ const JobSearchResultsPage = () => {
         datePosted: activeFilters.datePosted,
         limit: 100,
       }),
-    enabled: !!user,
+    enabled: !!user && !isLoadingUserSkills,
     staleTime: 15 * 60 * 1000,
     retry: 1,
   });
