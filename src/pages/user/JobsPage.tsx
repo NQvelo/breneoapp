@@ -2295,7 +2295,7 @@ const JobsPage = () => {
 
   if (isCheckingProfile || showProfileWelcome) {
     return (
-      <DashboardLayout>
+      <DashboardLayout containMainScroll={!showProfileWelcome}>
         {showProfileWelcome ? (
           <DashboardProfileWelcome />
         ) : (

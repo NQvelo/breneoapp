@@ -913,7 +913,7 @@ const UserHome = () => {
 
   if (showProfileWelcome) {
     return (
-      <DashboardLayout>
+      <DashboardLayout containMainScroll={false}>
         <DashboardProfileWelcome />
       </DashboardLayout>
     );
