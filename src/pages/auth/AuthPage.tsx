@@ -15,8 +15,11 @@ import { AuthPageHeader } from "@/components/auth/AuthPageHeader";
 import { AuthLegalNotice } from "@/components/auth/AuthLegalNotice";
 import { useLanguage, useTranslation } from "@/contexts/LanguageContext";
 import {
+  clearOnboardingDraft,
   DIRECT_REGISTER_KEY,
   hasCompletedOnboarding,
+  ONBOARDING_PENDING_EMAIL_KEY,
+  ONBOARDING_SIGNUP_INTENT_KEY,
 } from "@/onboarding/onboardingAnswers";
 import { getLocalizedPath } from "@/utils/localeUtils";
 
@@ -38,7 +41,12 @@ const AuthPage: React.FC = () => {
 
   const openedRegisterDirectly =
     sessionStorage.getItem(DIRECT_REGISTER_KEY) === "1";
-  if (!hasCompletedOnboarding() && !openedRegisterDirectly) {
+  const openedFromOnboarding =
+    sessionStorage.getItem(ONBOARDING_SIGNUP_INTENT_KEY) === "1";
+  if (
+    !openedRegisterDirectly &&
+    (!openedFromOnboarding || !hasCompletedOnboarding())
+  ) {
     return <Navigate to={getLocalizedPath("/start", language)} replace />;
   }
 
@@ -56,6 +64,22 @@ const AuthPage: React.FC = () => {
         phone_number: phoneNumber,
         password: password,
       });
+
+      if (
+        !openedRegisterDirectly &&
+        openedFromOnboarding &&
+        hasCompletedOnboarding()
+      ) {
+        localStorage.setItem(
+          ONBOARDING_PENDING_EMAIL_KEY,
+          email.trim().toLowerCase(),
+        );
+      } else {
+        localStorage.removeItem(ONBOARDING_PENDING_EMAIL_KEY);
+        clearOnboardingDraft();
+      }
+      sessionStorage.removeItem(DIRECT_REGISTER_KEY);
+      sessionStorage.removeItem(ONBOARDING_SIGNUP_INTENT_KEY);
 
       // Save email & password temporarily for auto-login
       sessionStorage.setItem("tempEmail", email);

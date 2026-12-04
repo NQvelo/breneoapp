@@ -5,6 +5,8 @@ import { getIndustriesForPosition } from "@/services/industry/position_to_indust
 
 export const ONBOARDING_STORAGE_KEY = "breneo.onboarding.v1";
 export const DIRECT_REGISTER_KEY = "breneo.signup.direct";
+export const ONBOARDING_SIGNUP_INTENT_KEY = "breneo.onboarding.signup-intent";
+export const ONBOARDING_PENDING_EMAIL_KEY = "breneo.onboarding.pending-email";
 
 export const ONBOARDING_ROLE_CATEGORY_IDS = [
   "popular",
@@ -735,6 +737,21 @@ export function hasCompletedOnboarding(): boolean {
   return loadOnboardingDraft().completed;
 }
 
+export function clearOnboardingDraft(): void {
+  localStorage.removeItem(ONBOARDING_STORAGE_KEY);
+}
+
+export function isMatchingOnboardingSignupEmail(
+  userEmail: string | undefined,
+  signupEmail: string | null,
+): boolean {
+  return Boolean(
+    userEmail &&
+      signupEmail &&
+      userEmail.trim().toLowerCase() === signupEmail.trim().toLowerCase(),
+  );
+}
+
 export function roleSearchKeywords(roles: readonly string[]): string[] {
   const names = new Set<string>();
   for (const role of roles) {
@@ -742,26 +759,6 @@ export function roleSearchKeywords(roles: readonly string[]): string[] {
     words?.forEach((word) => names.add(word));
   }
   return [...names];
-}
-
-export function skillsForRoles(roles: readonly string[]): string[] {
-  const names = new Set<string>();
-  for (const role of roles) {
-    const skill = ROLE_SEARCH_KEYWORDS[role as OnboardingRoleId]?.[0];
-    if (skill) names.add(skill);
-  }
-  return [...names];
-}
-
-const ONBOARDING_SEED_SKILLS = new Set(
-  ONBOARDING_ROLE_IDS.map((role) =>
-    ROLE_SEARCH_KEYWORDS[role]?.[0]?.trim().toLowerCase(),
-  ).filter((name): name is string => Boolean(name)),
-);
-
-/** Skills written automatically from the signup quiz, not added on the profile. */
-export function isOnboardingSeedSkill(name: string): boolean {
-  return ONBOARDING_SEED_SKILLS.has(name.trim().toLowerCase());
 }
 
 export function industryYearsForAnswers(
@@ -784,18 +781,15 @@ export function industryYearsForAnswers(
   return Object.fromEntries([...industries].map((industry) => [industry, years]));
 }
 
-/** Save quiz skills and industry years. Answers stay in the browser cache and are not written to About Me. */
-export async function applyOnboardingAnswers(): Promise<void> {
+/** Save signup industry years without treating selected job roles as profile skills. */
+export async function applyOnboardingAnswers(
+  userEmail: string | undefined,
+): Promise<void> {
+  const pendingSignupEmail = localStorage.getItem(ONBOARDING_PENDING_EMAIL_KEY);
+  if (!isMatchingOnboardingSignupEmail(userEmail, pendingSignupEmail)) return;
+
   const draft = loadOnboardingDraft();
   if (!draft.completed) return;
-
-  for (const skill of skillsForRoles(draft.roles)) {
-    try {
-      await profileApi.addSkill(skill);
-    } catch {
-      // A skill that is already on the profile should not block the rest.
-    }
-  }
 
   const years = industryYearsForAnswers(draft.roles, draft.experience);
   if (Object.keys(years).length > 0) {
@@ -817,5 +811,9 @@ export async function applyOnboardingAnswers(): Promise<void> {
         }
       }
     }
+
   }
+
+  localStorage.removeItem(ONBOARDING_PENDING_EMAIL_KEY);
+  clearOnboardingDraft();
 }

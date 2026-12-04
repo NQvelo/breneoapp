@@ -11,6 +11,7 @@ import { CompanyLogo } from "@/components/jobs/CompanyLogo";
 import { loadJobsForRoles, type PreviewJob } from "@/onboarding/onboardingJobs";
 import {
   loadOnboardingDraft,
+  ONBOARDING_SIGNUP_INTENT_KEY,
   ROLE_CATEGORY_SUBROLES,
   saveOnboardingDraft,
   subrolesForCategories,
@@ -327,6 +328,7 @@ export default function OnboardingPage() {
         step: STEP_COUNT - 1,
       };
       saveOnboardingDraft(completed);
+      sessionStorage.setItem(ONBOARDING_SIGNUP_INTENT_KEY, "1");
       navigate("/auth/signup");
       return;
     }

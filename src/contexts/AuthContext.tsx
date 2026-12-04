@@ -1029,7 +1029,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       if ((userData.user_type || "user") === "user") {
         try {
-          await applyOnboardingAnswers();
+          await applyOnboardingAnswers(userData.email);
         } catch (error) {
           console.warn("Could not save onboarding answers:", error);
         }

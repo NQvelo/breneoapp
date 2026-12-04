@@ -1,20 +1,57 @@
-import { describe, expect, it } from "vitest";
+import { profileApi } from "@/api/profile";
+import { describe, expect, it, vi } from "vitest";
 import {
+  applyOnboardingAnswers,
+  ONBOARDING_PENDING_EMAIL_KEY,
+  ONBOARDING_STORAGE_KEY,
   industryYearsForAnswers,
-  isOnboardingSeedSkill,
+  isMatchingOnboardingSignupEmail,
   jobMatchesOnboardingLocation,
-  skillsForRoles,
 } from "../onboardingAnswers";
 
 describe("onboarding answers", () => {
-  it("turns selected roles into profile skills", () => {
-    expect(skillsForRoles(["react", "devops"])).toEqual(["React", "DevOps"]);
+  it("only matches onboarding answers to the email used during signup", () => {
+    expect(
+      isMatchingOnboardingSignupEmail("New.User@example.com", "new.user@example.com"),
+    ).toBe(true);
+    expect(
+      isMatchingOnboardingSignupEmail("another@example.com", "new.user@example.com"),
+    ).toBe(false);
+    expect(
+      isMatchingOnboardingSignupEmail("new.user@example.com", null),
+    ).toBe(false);
   });
 
-  it("recognizes skills that signup writes automatically", () => {
-    expect(isOnboardingSeedSkill("React")).toBe(true);
-    expect(isOnboardingSeedSkill(" devops ")).toBe(true);
-    expect(isOnboardingSeedSkill("Figma")).toBe(false);
+  it("does not save selected onboarding roles as profile skills", async () => {
+    const values = new Map<string, string>([
+      [
+        ONBOARDING_STORAGE_KEY,
+        JSON.stringify({
+          step: 9,
+          roles: ["backend"],
+          experience: "starting",
+          completed: true,
+        }),
+      ],
+      [ONBOARDING_PENDING_EMAIL_KEY, "new.user@example.com"],
+    ]);
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    });
+    const addSkill = vi.spyOn(profileApi, "addSkill");
+
+    try {
+      await applyOnboardingAnswers("new.user@example.com");
+
+      expect(addSkill).not.toHaveBeenCalled();
+      expect(values.has(ONBOARDING_PENDING_EMAIL_KEY)).toBe(false);
+      expect(values.has(ONBOARDING_STORAGE_KEY)).toBe(false);
+    } finally {
+      addSkill.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("maps experience and roles onto industry years", () => {
