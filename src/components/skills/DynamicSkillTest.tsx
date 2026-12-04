@@ -17,7 +17,7 @@ export function AssessmentFooter({ children }: { children: React.ReactNode }) {
 
   return createPortal(
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-[#eef3ff] dark:border-white/10 dark:bg-[#12141a]">
-      <div className="mx-auto flex max-w-xl items-center gap-3 px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <div className="mx-auto flex max-w-xl items-center gap-3 px-5 py-4 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:pb-4">
         {children}
       </div>
     </div>,

@@ -25,6 +25,10 @@
 @tailwind utilities;
 
 @layer utilities {
+  .dashboard-main-scroll {
+    -webkit-overflow-scrolling: touch;
+  }
+
   /* Hide scrollbar for Chrome, Safari and Opera */
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
