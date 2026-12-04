@@ -318,7 +318,7 @@ export const en = {
         "A complete profile lets Breneo AI match more jobs with you.",
       whyTitle: "Why this is important for you",
       whyBody:
-        "Without your CV or experience, Breneo AI can't match jobs with you.",
+        "Add your education, experience, skills, or CV so Breneo AI can match jobs with you.",
       uploadTitle: "Upload your CV",
       uploadBody: "A PDF or DOCX is saved to your profile.",
       uploadAction: "Upload CV",

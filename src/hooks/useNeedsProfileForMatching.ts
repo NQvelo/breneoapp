@@ -27,8 +27,22 @@ const freshServerCheck = {
 
 /**
  * Matching pages show the welcome screen only when the user has no saved CV,
- * work experience, or skills from their profile or assessment.
+ * education, work experience, or skills from their profile or assessment.
  */
+export function hasProfileDataForMatching({
+  hasResume,
+  hasEducation,
+  hasExperience,
+  hasSkills,
+}: {
+  hasResume: boolean;
+  hasEducation: boolean;
+  hasExperience: boolean;
+  hasSkills: boolean;
+}): boolean {
+  return hasResume || hasEducation || hasExperience || hasSkills;
+}
+
 export function useNeedsProfileForMatching(userId: string | number | undefined) {
   const enabled = userId != null && userId !== "";
 
@@ -39,6 +53,20 @@ export function useNeedsProfileForMatching(userId: string | number | undefined) 
         return await getMyResume();
       } catch (error) {
         if (isMissing(error)) return emptyResume;
+        throw error;
+      }
+    },
+    enabled,
+    ...freshServerCheck,
+  });
+
+  const educationQuery = useQuery({
+    queryKey: [...PROFILE_GATE_QUERY_KEY, userId, "education"],
+    queryFn: async () => {
+      try {
+        return await profileApi.getEducations();
+      } catch (error) {
+        if (isMissing(error)) return [];
         throw error;
       }
     },
@@ -82,29 +110,36 @@ export function useNeedsProfileForMatching(userId: string | number | undefined) 
   const isCheckingProfile =
     enabled &&
     (resumeQuery.isPending ||
+      educationQuery.isPending ||
       experiencesQuery.isPending ||
       skillsQuery.isPending ||
       skillTestQuery.isPending);
 
   const gateFailed =
     resumeQuery.isError ||
+    educationQuery.isError ||
     experiencesQuery.isError ||
     skillsQuery.isError ||
     skillTestQuery.isError;
 
   const hasResume = Boolean(resumeQuery.data?.resume);
+  const hasEducation = (educationQuery.data?.length ?? 0) > 0;
   const hasExperience = (experiencesQuery.data?.length ?? 0) > 0;
   const hasSkills =
     (skillsQuery.data?.length ?? 0) > 0 ||
     (skillTestQuery.data?.length ?? 0) > 0;
+  const hasProfileData = hasProfileDataForMatching({
+    hasResume,
+    hasEducation,
+    hasExperience,
+    hasSkills,
+  });
 
   const showProfileWelcome =
     enabled &&
     !isCheckingProfile &&
     !gateFailed &&
-    !hasResume &&
-    !hasExperience &&
-    !hasSkills;
+    !hasProfileData;
 
   return {
     isCheckingProfile,
