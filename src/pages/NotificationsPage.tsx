@@ -317,7 +317,7 @@ const NotificationsPage = () => {
     markSelectedMutation.isPending || removeSelectedMutation.isPending;
 
   return (
-    <DashboardLayout background="white">
+    <DashboardLayout>
       <div className="max-w-7xl mx-auto py-6 pb-28 md:pb-6 px-2 sm:px-6 lg:px-8">
         <div className="space-y-4">
           {isRegularUser ? (
