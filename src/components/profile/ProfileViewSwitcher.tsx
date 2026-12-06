@@ -48,7 +48,7 @@ function ToolbarButton({
       {active ? (
         <motion.div
           layoutId="profile-toolbar-pill"
-          className="absolute inset-0 rounded-3xl bg-white shadow-sm md:bg-sky-100 dark:md:bg-gray-700"
+          className="absolute inset-0 rounded-3xl bg-white shadow-sm md:bg-sky-50 dark:md:bg-gray-600"
           transition={pillSpring}
         />
       ) : null}

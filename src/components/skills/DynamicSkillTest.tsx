@@ -17,7 +17,7 @@ export function AssessmentFooter({ children }: { children: React.ReactNode }) {
 
   return createPortal(
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-[#eef3ff] dark:border-white/10 dark:bg-[#12141a]">
-      <div className="mx-auto flex max-w-xl items-center gap-3 px-5 py-4 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:pb-4">
+      <div className="mx-auto flex max-w-xl items-center gap-3 px-8 pt-10 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:px-5 md:py-4 md:pb-4">
         {children}
       </div>
     </div>,
@@ -793,7 +793,6 @@ export function DynamicSkillTest({
             onClick={submitCareerAnswer}
             disabled={!selectedCareerAnswer}
             fullWidth
-            className="h-auto min-h-14 whitespace-normal rounded-2xl px-4 py-3 text-center text-sm leading-snug sm:text-base"
           >
             Next
             <ChevronRight />
@@ -863,7 +862,6 @@ export function DynamicSkillTest({
             onClick={submitTechAnswer}
             disabled={!selectedTechAnswer}
             fullWidth
-            className="h-auto min-h-14 whitespace-normal rounded-2xl px-4 py-3 text-center text-sm leading-snug sm:text-base"
           >
             Next
             <ChevronRight />
@@ -964,7 +962,6 @@ export function DynamicSkillTest({
             onClick={submitSoftAnswer}
             disabled={!selectedSoftAnswer}
             fullWidth
-            className="h-auto min-h-14 whitespace-normal rounded-2xl px-4 py-3 text-center text-sm leading-snug sm:text-base"
           >
             Next
             <ChevronRight />

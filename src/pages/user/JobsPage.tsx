@@ -2372,10 +2372,10 @@ const JobsPage = () => {
           />
         </div>
 
-        {/* Mobile search and filters share a continuous dock surface with the bottom nav. */}
+        {/* Keep mobile job search in its own pill above the liquid-glass navigation. */}
         <MobileBottomDockExtension>
         <div className="jobs-mobile-search-dock fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 px-4 pt-2 pb-0 md:hidden">
-          <div className="mx-auto flex w-full max-w-[320px] items-center gap-1.5 rounded-full bg-white p-1.5 dark:bg-[#303030]">
+          <div className="jobs-mobile-search-control mx-auto flex w-full max-w-[320px] items-center gap-1.5 rounded-full p-1.5">
             <Input
               placeholder={t.jobs.searchPlaceholder}
               aria-label={t.jobs.searchPlaceholder}

@@ -220,7 +220,7 @@ const WebinarsPage = () => {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-1 py-2 sm:px-0">
+      <div className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-6 overflow-x-clip px-1 py-2 sm:px-0 md:rounded-3xl md:bg-white md:p-6 md:dark:bg-[#242424]">
         {/* <LearningPathHeader
           professionTitle={
             selectedProfession?.title ??

@@ -1,5 +1,7 @@
 import React from "react";
 import { useLocation, type LinkProps } from "react-router-dom";
+import { useTheme } from "next-themes";
+import { TabBar } from "glisse";
 import {
   Book1,
   Briefcase,
@@ -35,6 +37,7 @@ export const MobileTabBar = React.memo(function MobileTabBar({
   onExtensionMount,
 }: MobileTabBarProps) {
   const { pathname } = useLocation();
+  const { resolvedTheme } = useTheme();
   const t = useTranslation();
 
   const navItems = React.useMemo(
@@ -66,11 +69,12 @@ export const MobileTabBar = React.memo(function MobileTabBar({
   const items = React.useMemo(
     () =>
       navItems.map((item) => ({
+        value: item.href,
         href: item.href,
         label: item.label,
-        icon: <item.icon variant="Linear" />,
+        icon: <item.icon variant={item.href === activeHref ? "Bold" : "Linear"} />,
       })),
-    [navItems],
+    [navItems, activeHref],
   );
 
   return (
@@ -82,26 +86,16 @@ export const MobileTabBar = React.memo(function MobileTabBar({
       aria-disabled={navLocked || undefined}
     >
       <div ref={onExtensionMount} className="breneo-mobile-nav-extension" />
-      <div className="relative flex flex-col items-center bg-background px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-0">
-        <nav aria-label="Main navigation" className="breneo-mobile-nav">
-          <div className="breneo-mobile-nav-items">
-            {items.map((item) => {
-              const active = item.href === activeHref;
-              return (
-              <TabBarLink
-                key={item.href}
-                href={item.href}
-                aria-label={item.label}
-                aria-current={active ? "page" : undefined}
-                className={cn("breneo-mobile-nav-item", active && "is-active")}
-              >
-                {item.icon}
-                <span className="breneo-mobile-nav-label">{item.label}</span>
-              </TabBarLink>
-              );
-            })}
-          </div>
-        </nav>
+      <div className="relative flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2">
+        <TabBar
+          aria-label="Main navigation"
+          className="breneo-tab-bar"
+          data-theme={resolvedTheme === "dark" ? "dark" : "light"}
+          link={TabBarLink}
+          value={activeHref}
+          items={items}
+          style={{ "--lg-tab-selected": "#19B5FE" } as React.CSSProperties}
+        />
       </div>
     </div>
   );

@@ -150,7 +150,7 @@ export default function ProfessionQuizPathPage() {
 
   return (
     <DashboardLayout showHeader showMobileNav={!atomIdParam}>
-      <main className="relative isolate -mx-2 min-h-[calc(100dvh-6rem)] md:-mx-6">
+      <main className="relative isolate min-h-[calc(100dvh-6rem)] overflow-x-clip">
         {path &&
         profession &&
         !atomIdParam &&
@@ -161,7 +161,7 @@ export default function ProfessionQuizPathPage() {
             className="pointer-events-none fixed inset-x-0 bottom-0 z-0 h-[50vh] min-h-96 bg-gradient-to-t from-breneo-blue/30 via-breneo-blue/10 to-transparent md:hidden"
           />
         ) : null}
-        <div className="relative z-10 mx-auto w-full max-w-7xl space-y-6 px-2 py-5 sm:px-6 lg:px-8">
+        <div className="relative z-10 mx-auto w-full min-w-0 max-w-7xl space-y-6 px-2 py-5 sm:px-6 lg:px-8 md:rounded-3xl md:bg-white md:p-6 md:dark:bg-[#242424]">
         {isLoading ? (
           <div className="space-y-4">
             <Skeleton className="h-10 w-2/3" />
@@ -265,11 +265,12 @@ export default function ProfessionQuizPathPage() {
               </Card>
             )}
             {!isQuizStep ? (
-              <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-border bg-background/95 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] backdrop-blur md:hidden">
+              <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-border bg-background/95 px-8 pt-10 pb-[calc(2rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
                 <Button
                   type="button"
                   variant="outline"
                   size="icon-lg"
+                  className="h-12 w-12 shrink-0"
                   aria-label={t.atoms.previousStep}
                   disabled={activeStep === 0}
                   onClick={handlePreviousStep}
@@ -283,7 +284,7 @@ export default function ProfessionQuizPathPage() {
                       ? t.atoms.startQuiz
                       : t.atoms.continueStep
                   }
-                  className="flex-1 bg-breneo-blue text-white hover:bg-breneo-blue/90"
+                  className="h-12 flex-1 bg-breneo-blue text-white hover:bg-breneo-blue/90"
                   onClick={handleNextStep}
                 >
                   {activeStep === sortedContentCards.length - 1
