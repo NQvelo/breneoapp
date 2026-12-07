@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { Star } from "@/components/icons";
 import type { AtomPathItem } from "@/api/atoms";
 import { cn } from "@/lib/utils";
@@ -11,6 +12,7 @@ interface AtomPathNodeProps {
   };
   onClick?: () => void;
   className?: string;
+  nodeRef?: Ref<HTMLButtonElement>;
 }
 
 export function AtomPathNode({
@@ -18,6 +20,7 @@ export function AtomPathNode({
   statusLabels,
   onClick,
   className,
+  nodeRef,
 }: AtomPathNodeProps) {
   const isLocked = atom.status === "locked";
   const isAvailable = atom.status === "available";
@@ -26,6 +29,7 @@ export function AtomPathNode({
 
   return (
     <button
+      ref={nodeRef}
       type="button"
       disabled={isLocked}
       onClick={onClick}

@@ -4,12 +4,14 @@ interface StoryProgressBarProps {
   totalSegments: number;
   activeIndex: number;
   className?: string;
+  activeClassName?: string;
 }
 
 export function StoryProgressBar({
   totalSegments,
   activeIndex,
   className,
+  activeClassName,
 }: StoryProgressBarProps) {
   return (
     <div
@@ -32,6 +34,8 @@ export function StoryProgressBar({
             <div
               className={cn(
                 "absolute inset-y-0 left-0 rounded-full bg-primary transition-all duration-300",
+                isCompleted && activeClassName,
+                isActive && activeClassName,
                 isCompleted && "w-full",
                 isActive && "w-full",
                 !isCompleted && !isActive && "w-0",
