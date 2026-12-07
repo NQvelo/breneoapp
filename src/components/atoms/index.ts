@@ -14,3 +14,4 @@ export { AtomStoryViewer } from "./AtomStoryViewer";
 export { ProfessionPicker } from "./ProfessionPicker";
 export { LearningPathHeader } from "./LearningPathHeader";
 export { PathComplete } from "./PathComplete";
+export { FloatingAtomTopicCard } from "./FloatingAtomTopicCard";

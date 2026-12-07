@@ -3,6 +3,21 @@ import type { AtomPathItem } from "@/api/atoms";
 import { AtomPathNode } from "./AtomPathNode";
 import { cn } from "@/lib/utils";
 
+function findScrollParent(node: HTMLElement): HTMLElement | null {
+  let parent = node.parentElement;
+  while (parent) {
+    const { overflowY } = getComputedStyle(parent);
+    if (
+      (overflowY === "auto" || overflowY === "scroll") &&
+      parent.scrollHeight > parent.clientHeight
+    ) {
+      return parent;
+    }
+    parent = parent.parentElement;
+  }
+  return null;
+}
+
 interface AtomsPathMapProps {
   atoms: AtomPathItem[];
   statusLabels: {
@@ -20,7 +35,6 @@ export function AtomsPathMap({
   onSelectAtom,
   className,
 }: AtomsPathMapProps) {
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const availableNodeRef = useRef<HTMLButtonElement>(null);
   const didAutoScrollRef = useRef(false);
 
@@ -33,13 +47,17 @@ export function AtomsPathMap({
         return;
       }
 
-      const container = scrollContainerRef.current;
       const node = availableNodeRef.current;
-      if (!container || !node) return;
+      if (!node) return;
 
-      container.scrollTop +=
-        node.getBoundingClientRect().top -
-        container.getBoundingClientRect().top;
+      const scrollParent = findScrollParent(node);
+      if (scrollParent) {
+        scrollParent.scrollTop +=
+          node.getBoundingClientRect().top -
+          scrollParent.getBoundingClientRect().top;
+      } else {
+        node.scrollIntoView({ block: "start" });
+      }
       didAutoScrollRef.current = true;
     };
 
@@ -49,10 +67,7 @@ export function AtomsPathMap({
   }, [atoms]);
 
   return (
-    <div
-      ref={scrollContainerRef}
-      className={cn("relative mx-auto w-full max-w-xl py-4", className)}
-    >
+    <div className={cn("relative mx-auto w-full max-w-xl py-4", className)}>
       <div className="flex flex-col">
         {atoms.map((atom, index) => {
           const alignment = index % 4;
