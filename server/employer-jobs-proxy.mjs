@@ -22,7 +22,10 @@
  * - DELETE /api/employer/jobs/:jobId — forwards ?company_id
  * - GET /api/employer/jobs/:jobId/applicants — JWT → GET aggregator /api/jobs/:id/applicants + X-Employer-Key
  * - POST /api/app/jobs/:jobId/apply — JWT → aggregator POST apply + X-Application-Key + applicant profile
- * - GET /api/app/users/me/applications — JWT → aggregator list (query external_user_id, page, limit, sort)
+ * - POST|DELETE /api/app/jobs/:jobId/save — JWT → aggregator save/unsave
+ * - PATCH /api/app/jobs/:jobId/application/status — JWT → update application tracking status
+ * - GET /api/app/users/me/applications — JWT → aggregator list (verified X-Breneo-User-Id, page, limit, sort, status)
+ * - POST /api/app/jobs/:jobId/application/confirm-external — JWT → confirm submitted external application
  * - DELETE /api/app/jobs/:jobId/application — JWT → aggregator DELETE withdraw
  * - GET /api/app/jobs/:jobId/applicants — employer JWT → aggregator applicants + X-Employer-Key
  * - POST /api/app/jobs/:jobId/applicants/:applicantUserId/cv-view — record/increment CV view
@@ -34,7 +37,8 @@
  * Run: node server/employer-jobs-proxy.mjs (see npm run dev).
  *
  * Env (never use VITE_* or NEXT_PUBLIC_* for secrets):
- *   EMPLOYER_POST_SECRET — preferred; must match Django EMPLOYER_POST_SECRET (X-Application-Key / X-Employer-Key)
+ *   JOB_AGGREGATOR_APPLICATION_KEY — preferred for job-seeker application routes (server-only)
+ *   EMPLOYER_POST_SECRET — shared fallback and employer key; must match Django EMPLOYER_POST_SECRET
  *   JOB_AGGREGATOR_EMPLOYER_KEY — alias of EMPLOYER_POST_SECRET
  *   MAIN_API_BASE_URL — main Breneo API (no trailing slash); JWT/profile checks hit …/api/employer/profile/ here (same as VITE_API_BASE_URL)
  *   VITE_API_BASE_URL — optional fallback if MAIN_API_BASE_URL unset (dotenv loads VITE_* for Node in dev)
@@ -216,10 +220,18 @@ const AGGREGATOR_KEY = (
   process.env.JOB_AGGREGATOR_EMPLOYER_KEY ||
   ""
 ).trim();
+const AGGREGATOR_APPLICATION_KEY = (
+  process.env.JOB_AGGREGATOR_APPLICATION_KEY || AGGREGATOR_KEY
+).trim();
 
 if (!AGGREGATOR_KEY) {
   console.warn(
-    "[employer-jobs-proxy] EMPLOYER_POST_SECRET (or JOB_AGGREGATOR_EMPLOYER_KEY) is missing — employer POST and /api/app/* return 500. Add to .env (server-only). See .env.example.",
+    "[employer-jobs-proxy] EMPLOYER_POST_SECRET (or JOB_AGGREGATOR_EMPLOYER_KEY) is missing — employer POST routes and job application routes without JOB_AGGREGATOR_APPLICATION_KEY return 500. Configure server-side.",
+  );
+}
+if (!AGGREGATOR_APPLICATION_KEY) {
+  console.warn(
+    "[employer-jobs-proxy] JOB_AGGREGATOR_APPLICATION_KEY is missing — job application routes return 500. Configure it server-side.",
   );
 }
 
@@ -1004,17 +1016,17 @@ function normalizeAppBffJson(text, status, ok) {
  * Job seeker application routes: Breneo JWT → aggregator with X-Application-Key + applicant profile.
  * @param {import("express").Request} req
  * @param {import("express").Response} res
- * @param {{ method: string; upstreamPath: string; queryMode?: "applications" | "withdraw" | "none" }} opts
+ * @param {{ method: string; upstreamPath: string; queryMode?: "applications" | "withdraw" | "none"; bodyMode?: "status" }} opts
  */
 async function forwardAppJobApplication(req, res, opts) {
   const ctx = await requireUserAuth(req, res);
   if (!ctx) return;
 
-  if (!AGGREGATOR_KEY) {
+  if (!AGGREGATOR_APPLICATION_KEY) {
     return res.status(500).json({
       success: false,
       message:
-        "EMPLOYER_POST_SECRET is not set. Add it to .env and restart the BFF.",
+        "JOB_AGGREGATOR_APPLICATION_KEY is not set. Add it to the server environment and restart the BFF.",
       data: null,
       error: "server_config",
     });
@@ -1025,7 +1037,6 @@ async function forwardAppJobApplication(req, res, opts) {
   );
 
   if (opts.queryMode === "applications") {
-    upstreamUrl.searchParams.set("external_user_id", ctx.userId);
     upstreamUrl.searchParams.set(
       "page",
       String(req.query.page ?? "1").trim() || "1",
@@ -1038,6 +1049,10 @@ async function forwardAppJobApplication(req, res, opts) {
       "sort",
       String(req.query.sort ?? "-applied_at").trim() || "-applied_at",
     );
+    const status = String(req.query.status ?? "").trim();
+    if (["saved", "applied", "in_review", "interview", "done"].includes(status)) {
+      upstreamUrl.searchParams.set("status", status);
+    }
   } else if (opts.queryMode === "withdraw") {
     upstreamUrl.searchParams.set("external_user_id", ctx.userId);
   }
@@ -1048,11 +1063,26 @@ async function forwardAppJobApplication(req, res, opts) {
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
-      "X-Application-Key": AGGREGATOR_KEY,
+      "X-Application-Key": AGGREGATOR_APPLICATION_KEY,
+      "X-Breneo-User-Id": String(ctx.userId),
     },
   };
 
-  if (opts.method === "POST") {
+  if (opts.bodyMode === "status") {
+    const status = String(req.body?.status ?? "").trim();
+    if (!["saved", "applied", "in_review", "interview", "done"].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid application status.",
+        data: null,
+        error: "invalid_status",
+      });
+    }
+    fetchInit.body = JSON.stringify({
+      external_user_id: String(ctx.userId),
+      status,
+    });
+  } else if (opts.method === "POST") {
     const applyBody = {
       external_user_id: String(ctx.userId),
       external_user_email: ctx.email ?? "",
@@ -2560,6 +2590,90 @@ app.delete(
   handleAppJobWithdrawApplication,
 );
 
+/** POST|DELETE /api/app/jobs/:jobId/save */
+async function handleAppJobSave(req, res) {
+  try {
+    const id = encodeURIComponent(String(req.params.jobId || "").trim());
+    await forwardAppJobApplication(req, res, {
+      method: req.method,
+      upstreamPath: `/api/jobs/${id}/save`,
+      queryMode: "none",
+    });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      data: null,
+      error: "server_error",
+    });
+  }
+}
+
+app.post("/api/app/jobs/:jobId/save", handleAppJobSave);
+app.post("/api/app/jobs/:jobId/save/", handleAppJobSave);
+app.delete("/api/app/jobs/:jobId/save", handleAppJobSave);
+app.delete("/api/app/jobs/:jobId/save/", handleAppJobSave);
+
+/** POST /api/app/jobs/:jobId/application/confirm-external */
+async function handleAppConfirmExternalApplication(req, res) {
+  try {
+    const id = encodeURIComponent(String(req.params.jobId || "").trim());
+    await forwardAppJobApplication(req, res, {
+      method: "POST",
+      upstreamPath: `/api/jobs/${id}/application/confirm-external`,
+      queryMode: "none",
+    });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      data: null,
+      error: "server_error",
+    });
+  }
+}
+
+app.post(
+  "/api/app/jobs/:jobId/application/confirm-external",
+  handleAppConfirmExternalApplication,
+);
+app.post(
+  "/api/app/jobs/:jobId/application/confirm-external/",
+  handleAppConfirmExternalApplication,
+);
+
+/** PATCH /api/app/jobs/:jobId/application/status */
+async function handleAppUpdateApplicationStatus(req, res) {
+  try {
+    const id = encodeURIComponent(String(req.params.jobId || "").trim());
+    await forwardAppJobApplication(req, res, {
+      method: "PATCH",
+      upstreamPath: `/api/jobs/${id}/application/status`,
+      queryMode: "none",
+      bodyMode: "status",
+    });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      data: null,
+      error: "server_error",
+    });
+  }
+}
+
+app.patch(
+  "/api/app/jobs/:jobId/application/status",
+  handleAppUpdateApplicationStatus,
+);
+app.patch(
+  "/api/app/jobs/:jobId/application/status/",
+  handleAppUpdateApplicationStatus,
+);
+
 /**
  * GET /api/app/jobs/:jobId/applicants — recruiter view (X-Employer-Key).
  * Upstream: GET {AGGREGATOR}/api/jobs/{job_id}/applicants
@@ -2685,11 +2799,11 @@ async function forwardAppEmployerAggregator(req, res, opts) {
 async function forwardAppApplicantCvViews(req, res, opts) {
   const ctx = await requireUserAuth(req, res);
   if (!ctx) return;
-  if (!AGGREGATOR_KEY) {
+  if (!AGGREGATOR_APPLICATION_KEY) {
     return res.status(500).json({
       success: false,
       message:
-        "EMPLOYER_POST_SECRET is not set. Add it to .env and restart the BFF.",
+        "JOB_AGGREGATOR_APPLICATION_KEY is not set. Configure it server-side and restart the BFF.",
       data: null,
       error: "server_config",
     });
@@ -2712,7 +2826,8 @@ async function forwardAppApplicantCvViews(req, res, opts) {
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
-      "X-Application-Key": AGGREGATOR_KEY,
+      "X-Application-Key": AGGREGATOR_APPLICATION_KEY,
+      "X-Breneo-User-Id": String(ctx.userId),
     },
   };
   if (["POST", "PATCH", "PUT"].includes(opts.method) && req.body != null) {

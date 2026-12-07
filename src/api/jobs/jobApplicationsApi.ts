@@ -1,9 +1,5 @@
 import { TokenManager } from "@/api/auth/tokenManager";
-import { extractBreneoUserIdFromJwt } from "@/api/employer/profile";
-import {
-  getJobApplicationsApiBaseUrl,
-  jobApplicationsUseBffPaths,
-} from "@/api/employer/employerJobsApiBase";
+import { getJobApplicationsApiBaseUrl } from "@/api/employer/employerJobsApiBase";
 import type { JobApplicationUserFields } from "@/api/jobs/applicationUserFields";
 
 export type { JobApplicationUserFields } from "@/api/jobs/applicationUserFields";
@@ -32,8 +28,10 @@ export interface ApplicationJobSummary {
 export interface JobApplicationItem extends JobApplicationUserFields {
   job_id?: string | number;
   jobId?: string | number;
-  status?: string;
-  applied_at?: string;
+  status?: "saved" | "applied" | "in_review" | "interview" | "done" | string;
+  applied_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
   employer_viewed_cv?: boolean;
   employer_first_viewed_at?: string;
   employer_cv_view_count?: number;
@@ -49,6 +47,40 @@ export interface MyApplicationsPage {
     total?: number;
     [key: string]: unknown;
   };
+}
+
+export type JobApplicationStatus =
+  | "saved"
+  | "applied"
+  | "in_review"
+  | "interview"
+  | "done";
+
+export function applicationStatusLabel(
+  status: string | undefined,
+): string {
+  switch (status) {
+    case "saved":
+      return "Saved";
+    case "applied":
+      return "Applied";
+    case "in_review":
+      return "In review";
+    case "interview":
+      return "Interview";
+    case "done":
+      return "Done";
+    default:
+      return status || "Unknown";
+  }
+}
+
+export function isJobApplicationStatus(
+  status: string,
+): status is JobApplicationStatus {
+  return ["saved", "applied", "in_review", "interview", "done"].includes(
+    status,
+  );
 }
 
 export class AppBffAuthError extends Error {
@@ -75,18 +107,6 @@ function authHeaders(): HeadersInit {
     "Content-Type": "application/json",
     Authorization: `Bearer ${token}`,
   };
-}
-
-function requireExternalUserId(): string {
-  const token = TokenManager.getAccessToken();
-  if (!token) {
-    throw new AppBffAuthError();
-  }
-  const userId = extractBreneoUserIdFromJwt(token);
-  if (!userId) {
-    throw new AppBffAuthError("Could not resolve your user id.");
-  }
-  return userId;
 }
 
 function applicationsUrl(path: string, query?: Record<string, string>): string {
@@ -131,7 +151,7 @@ async function requestApplicationsApi<T>(
     );
   }
 
-  if (!body.success) {
+  if (!res.ok || !body.success) {
     if (body.error === "already_applied") {
       throw new AlreadyAppliedError(
         typeof body.message === "string" ? body.message : undefined,
@@ -157,9 +177,10 @@ function extractApplicationsPage(data: unknown): MyApplicationsPage {
     return { items: [] };
   }
   const d = data as Record<string, unknown>;
-  if (Array.isArray(d.items)) {
+  const items = d.items ?? d.applications ?? d.results;
+  if (Array.isArray(items)) {
     return {
-      items: d.items as JobApplicationItem[],
+      items: items as JobApplicationItem[],
       pagination:
         d.pagination && typeof d.pagination === "object"
           ? (d.pagination as MyApplicationsPage["pagination"])
@@ -172,38 +193,68 @@ function extractApplicationsPage(data: unknown): MyApplicationsPage {
   return { items: [] };
 }
 
-/** POST apply — BFF `/api/app/jobs/{id}/apply` or aggregator `/api/jobs/{id}/apply`. */
+/** POST apply through the authenticated server-side BFF. */
 export async function applyToJob(jobId: string): Promise<unknown> {
   const id = encodeURIComponent(String(jobId).trim());
-  const useBff = jobApplicationsUseBffPaths();
-  const path = useBff ? `/api/app/jobs/${id}/apply` : `/api/jobs/${id}/apply`;
-  const externalUserId = useBff ? undefined : requireExternalUserId();
-  return requestApplicationsApi(path, {
+  return requestApplicationsApi(`/api/app/jobs/${id}/apply`, {
     method: "POST",
-    ...(externalUserId
-      ? { body: JSON.stringify({ external_user_id: externalUserId }) }
-      : {}),
   });
 }
 
-/** GET my applications — BFF `/api/app/users/me/applications` or aggregator `/api/users/me/applications`. */
+/** POST save through the authenticated server-side BFF. */
+export async function saveJob(jobId: string): Promise<JobApplicationItem> {
+  const id = encodeURIComponent(String(jobId).trim());
+  return requestApplicationsApi<JobApplicationItem>(
+    `/api/app/jobs/${id}/save`,
+    { method: "POST" },
+  );
+}
+
+/** DELETE save through the authenticated server-side BFF. */
+export async function unsaveJob(jobId: string): Promise<unknown> {
+  const id = encodeURIComponent(String(jobId).trim());
+  return requestApplicationsApi(`/api/app/jobs/${id}/save`, {
+    method: "DELETE",
+  });
+}
+
+export function toggleSavedJob(
+  jobId: string,
+  currentlySaved: boolean,
+): Promise<unknown> {
+  return currentlySaved ? unsaveJob(jobId) : saveJob(jobId);
+}
+
+/** PATCH tracking status through the authenticated server-side BFF. */
+export async function updateApplicationStatus(
+  jobId: string,
+  status: JobApplicationStatus,
+): Promise<JobApplicationItem> {
+  const id = encodeURIComponent(String(jobId).trim());
+  const updated = await requestApplicationsApi<JobApplicationItem>(
+    `/api/app/jobs/${id}/application/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    },
+  );
+  if (!updated || !isJobApplicationStatus(String(updated.status ?? ""))) {
+    throw new Error("The API returned an invalid application status.");
+  }
+  return updated;
+}
+
+/** GET my applications through the authenticated server-side BFF. */
 export async function fetchMyApplications(
   page = 1,
+  status?: JobApplicationStatus,
 ): Promise<MyApplicationsPage> {
-  const useBff = jobApplicationsUseBffPaths();
-  const path = useBff
-    ? "/api/app/users/me/applications"
-    : "/api/users/me/applications";
-  const query = useBff
-    ? { page: String(page) }
-    : {
-        external_user_id: requireExternalUserId(),
-        page: String(page),
-        limit: "20",
-        sort: "-applied_at",
-      };
+  const query = {
+    page: String(page),
+    ...(status ? { status } : {}),
+  };
   const data = await requestApplicationsApi<unknown>(
-    path,
+    "/api/app/users/me/applications",
     { method: "GET" },
     query,
   );
@@ -213,8 +264,10 @@ export async function fetchMyApplications(
 const MAX_APPLICATION_PAGES = 50;
 
 /** Walks every page of {@link fetchMyApplications} using `pagination.total`. */
-export async function fetchAllMyApplications(): Promise<MyApplicationsPage> {
-  const first = await fetchMyApplications(1);
+export async function fetchAllMyApplications(
+  status?: JobApplicationStatus,
+): Promise<MyApplicationsPage> {
+  const first = await fetchMyApplications(1, status);
   const items = [...first.items];
   const total = first.pagination?.total;
 
@@ -224,7 +277,7 @@ export async function fetchAllMyApplications(): Promise<MyApplicationsPage> {
       items.length < total && page <= MAX_APPLICATION_PAGES;
       page++
     ) {
-      const next = await fetchMyApplications(page);
+      const next = await fetchMyApplications(page, status);
       if (next.items.length === 0) break;
       items.push(...next.items);
     }
@@ -233,50 +286,23 @@ export async function fetchAllMyApplications(): Promise<MyApplicationsPage> {
   return { items, pagination: first.pagination };
 }
 
-/** DELETE withdraw — BFF `/api/app/jobs/{id}/application` or aggregator `/api/jobs/{id}/application`. */
+/** DELETE withdraw through the authenticated server-side BFF. */
 export async function withdrawJobApplication(jobId: string): Promise<unknown> {
   const id = encodeURIComponent(String(jobId).trim());
-  const useBff = jobApplicationsUseBffPaths();
-  const path = useBff
-    ? `/api/app/jobs/${id}/application`
-    : `/api/jobs/${id}/application`;
-  const query = useBff
-    ? undefined
-    : { external_user_id: requireExternalUserId() };
-  return requestApplicationsApi(path, { method: "DELETE" }, query);
+  return requestApplicationsApi(`/api/app/jobs/${id}/application`, {
+    method: "DELETE",
+  });
 }
 
-/** Job details saved with a self-reported external application (shown in Applied Jobs). */
-export interface ExternalJobSnapshot {
-  title?: string;
-  company_name?: string;
-  location?: string;
-  logo?: string;
-  apply_url?: string;
-}
-
-/** POST self-reported apply for a fetched (external) job — BFF only. */
-export async function recordExternalJobApplication(
+/** POST explicit confirmation after the user submits an external application. */
+export async function confirmExternalApplication(
   jobId: string,
-  snapshot: ExternalJobSnapshot,
 ): Promise<JobApplicationItem> {
   const id = encodeURIComponent(String(jobId).trim());
   return requestApplicationsApi<JobApplicationItem>(
-    `/api/app/jobs/${id}/external-application`,
-    { method: "POST", body: JSON.stringify(snapshot) },
+    `/api/app/jobs/${id}/application/confirm-external`,
+    { method: "POST" },
   );
-}
-
-/** GET self-reported external applications — BFF only; empty when not on a BFF base. */
-export async function fetchMyExternalApplications(): Promise<
-  JobApplicationItem[]
-> {
-  if (!jobApplicationsUseBffPaths()) return [];
-  const data = await requestApplicationsApi<unknown>(
-    "/api/app/users/me/external-applications",
-    { method: "GET" },
-  );
-  return extractApplicationsPage(data).items;
 }
 
 /** @deprecated Use `JobApplicationItem` */

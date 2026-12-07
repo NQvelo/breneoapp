@@ -44,7 +44,7 @@ function AppShell() {
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <Toaster position="top-right" richColors closeButton />
+      <Toaster position="bottom-right" richColors closeButton />
       <BrowserRouter>
         <FontSizeProvider>
           <LanguageProvider>

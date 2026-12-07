@@ -97,7 +97,7 @@ export function JobApplyButton({
 
   const externalUrl = (externalApplyUrl ?? "").trim();
 
-  if (externalUrl) {
+  if (!supportsInAppApply && externalUrl) {
     return (
       <Button size={size} className={className} asChild>
         <a

@@ -189,15 +189,13 @@ export function getEmployerJobsApiBaseUrl(): string {
 }
 
 /**
- * Base URL for job seeker apply / list / withdraw (`jobApplicationsApi.ts`).
+ * Base URL for job seeker save / apply / list / confirmation (`jobApplicationsApi.ts`).
  * - Localhost: `window.location.origin` (Vite proxy or local `production.mjs`).
  * - Static hosts (app.breneo.ge, dashboard.breneo.ge, GitHub Pages): explicit employer BFF.
  *   Same-origin POST is rejected by GitHub Pages with an HTML 405 page.
  * - Host that is the BFF itself: same origin.
  */
 export function getJobApplicationsApiBaseUrl(): string {
-  const aggregator = JOB_AGGREGATOR_BASE_URL.replace(/\/$/, "");
-
   if (typeof window !== "undefined" && window.location?.origin) {
     const host = window.location.hostname;
     const pageOrigin = window.location.origin.replace(/\/$/, "");
@@ -207,7 +205,9 @@ export function getJobApplicationsApiBaseUrl(): string {
     const explicitBff = explicitEmployerBffBase();
     if (isStaticEmployerDashboardHost(host)) {
       if (explicitBff) return explicitBff;
-      return aggregator;
+      throw new Error(
+        "Job application services require a server-side BFF. Configure VITE_EMPLOYER_JOBS_API_BASE_URL or VITE_EMPLOYER_BFF_URL.",
+      );
     }
 
     if (explicitBff) {
@@ -221,18 +221,12 @@ export function getJobApplicationsApiBaseUrl(): string {
     return pageOrigin;
   }
 
-  return aggregator;
+  return BRENEO_API_BASE_URL;
 }
 
-/** True when requests use `/api/app/*` on a same-origin BFF; false for direct aggregator `/api/jobs/*`. */
+/** Application traffic always uses authenticated BFF routes. */
 export function jobApplicationsUseBffPaths(): boolean {
-  try {
-    const base = new URL(getJobApplicationsApiBaseUrl()).origin;
-    const agg = new URL(JOB_AGGREGATOR_BASE_URL).origin;
-    return base !== agg;
-  } catch {
-    return true;
-  }
+  return true;
 }
 
 export function getEmployerJobsApiDebugInfo(): {

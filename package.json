@@ -1,6 +1,6 @@
 {
   "name": "breneoapp",
-  "version": "0.3.87",
+  "version": "0.3.88",
   "private": true,
   "type": "module",
   "homepage": "https://dashboard.breneo.ge",
@@ -72,6 +72,7 @@
     "input-otp": "^1.2.4",
     "katex": "^0.17.0",
     "libphonenumber-js": "^1.12.10",
+    "lottie-react": "^3.1.2",
     "lucide-react": "^0.462.0",
     "next-themes": "^0.3.0",
     "posthog-js": "^1.307.2",

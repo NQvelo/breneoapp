@@ -10,9 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import apiClient from "@/api/auth/apiClient";
 import { getJobAggregatorClient } from "@/api/httpClients";
-import { API_ENDPOINTS } from "@/api/auth/endpoints";
 import {
   Bookmark,
   Heart,
@@ -98,8 +96,12 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { useMyApplications } from "@/hooks/useMyApplications";
-import type { ExternalJobSnapshot } from "@/api/jobs/jobApplicationsApi";
+import {
+  MY_APPLICATIONS_QUERY_KEY,
+  useMyApplications,
+  useMySavedApplications,
+} from "@/hooks/useMyApplications";
+import { saveJob as saveJobApplication, unsaveJob } from "@/api/jobs/jobApplicationsApi";
 import { markExternalApplyStarted } from "@/lib/pendingExternalApply";
 import {
   getExplicitEmployerApplyUrl,
@@ -170,22 +172,7 @@ const JobDetailPage = () => {
   });
 
   // Fetch saved jobs
-  const { data: savedJobs = [] } = useQuery<string[]>({
-    queryKey: ["savedJobs", user?.id],
-    queryFn: async () => {
-      if (!user) return [];
-      try {
-        // Fetch from profile API
-        const profileResponse = await apiClient.get(API_ENDPOINTS.AUTH.PROFILE);
-        const savedJobsArray = profileResponse.data?.saved_jobs || [];
-        return savedJobsArray.map((id: string | number) => String(id));
-      } catch (error) {
-        console.error("Error fetching saved jobs from profile API:", error);
-        return [];
-      }
-    },
-    enabled: !!user,
-  });
+  const { data: savedApplications = [] } = useMySavedApplications(!!user);
 
   // Same skill union as home, jobs, and search so the overall % matches.
   const { profileSkills, userSkills, isLoadingUserSkills } =
@@ -193,7 +180,9 @@ const JobDetailPage = () => {
   const { data: backendMatch } = useJobMatch(jobId);
 
   const jobIdForSave = jobDetail?.id || jobDetail?.job_id || jobId || "";
-  const isSaved = savedJobs?.includes(String(jobIdForSave));
+  const isSaved = savedApplications.some(
+    (application) => String(application.job_id ?? application.jobId ?? "") === String(jobIdForSave),
+  );
 
   const { data: myApplications, isFetched: myApplicationsFetched } =
     useMyApplications(!!user);
@@ -298,24 +287,12 @@ const JobDetailPage = () => {
     mutationFn: async () => {
       if (!user) throw new Error("User not logged in");
       if (!jobDetail) throw new Error("Job details not available");
-
-      try {
-        const jobIdForSaveString = String(jobIdForSave);
-        const endpoint = `${API_ENDPOINTS.JOBS.SAVE_JOB}${jobIdForSaveString}/`;
-
-        // Backend toggles save/unsave on POST
-        await apiClient.post(endpoint);
-      } catch (error: unknown) {
-        const errorMessage =
-          error instanceof Error
-            ? error.message
-            : "Failed to save job. Please try again.";
-        throw new Error(errorMessage);
-      }
+      return isSaved
+        ? unsaveJob(String(jobIdForSave))
+        : saveJobApplication(String(jobIdForSave));
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["savedJobs", user?.id] });
-      queryClient.invalidateQueries({ queryKey: ["profile"] });
+      void queryClient.invalidateQueries({ queryKey: MY_APPLICATIONS_QUERY_KEY });
       toast.success(isSaved ? "Job Unsaved" : "Job Saved");
     },
     onError: (error: Error) => {
@@ -1420,20 +1397,6 @@ const JobDetailPage = () => {
     }
   };
 
-  const getExternalJobSnapshot = (): ExternalJobSnapshot => {
-    const location = getLocation();
-    return {
-      title: getJobTitle(),
-      company_name: getCompanyName() || undefined,
-      location:
-        location && location !== "Location not specified"
-          ? location
-          : undefined,
-      logo: getCompanyLogo(),
-      apply_url: externalApplyUrl || undefined,
-    };
-  };
-
   const selectRequiredSkill = (skill: string) => {
     setSelectedRequiredSkills((prev) => {
       const next = new Set(prev);
@@ -1559,7 +1522,6 @@ const JobDetailPage = () => {
         jobId={applicationJobIdStr}
         enabled={!!user && isExternalApplyJob && myApplicationsFetched}
         alreadyApplied={isAppliedToThisJob}
-        getSnapshot={getExternalJobSnapshot}
       />
       {isMobile ? (
         <Drawer

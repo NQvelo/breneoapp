@@ -30,6 +30,14 @@ import {
   resolveJobEmploymentType,
   resolveJobWorkArrangement,
 } from "@/utils/jobEmploymentDisplay";
+import {
+  MY_APPLICATIONS_QUERY_KEY,
+  useMySavedApplications,
+} from "@/hooks/useMyApplications";
+import {
+  applicationStatusLabel,
+  unsaveJob,
+} from "@/api/jobs/jobApplicationsApi";
 
 interface SavedCourse {
   id: string;
@@ -54,6 +62,8 @@ interface SavedJob {
   salary?: string;
   employment_type?: string;
   work_arrangement?: string;
+  status?: string;
+  savedAt?: string | null;
 }
 
 type ApiCourse = {
@@ -85,6 +95,12 @@ const normalizeImagePath = (imagePath: string | null | undefined): string => {
   }
   return `/${imagePath}`;
 };
+
+function formatSavedAt(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
+}
 
 const SavedPage = () => {
   const { user } = useAuth();
@@ -229,37 +245,14 @@ const SavedPage = () => {
   });
 
   // Fetch saved job IDs
-  const { data: savedJobIds = [] } = useQuery<string[]>({
-    queryKey: ["savedJobIds", user?.id],
-    queryFn: async () => {
-      if (!user?.id) return [];
-      try {
-        const profileResponse = await apiClient.get(API_ENDPOINTS.AUTH.PROFILE);
-        const savedJobsArray = profileResponse.data?.saved_jobs || [];
-
-        if (!Array.isArray(savedJobsArray)) return [];
-
-        return savedJobsArray
-          .map((item: unknown) => {
-            if (typeof item === "string" || typeof item === "number") {
-              return String(item);
-            }
-            if (item && typeof item === "object") {
-              const obj = item as Record<string, unknown>;
-              if (obj.id) return String(obj.id);
-              if (obj.job_id) return String(obj.job_id);
-              if (obj.jobId) return String(obj.jobId);
-            }
-            return null;
-          })
-          .filter((id): id is string => id !== null);
-      } catch (error) {
-        console.error("Error fetching saved job IDs:", error);
-        return [];
-      }
-    },
-    enabled: !!user?.id,
-  });
+  const {
+    data: savedApplications = [],
+    isLoading: loadingSavedApplications,
+    error: savedApplicationsError,
+  } = useMySavedApplications(!!user?.id);
+  const savedJobIds = savedApplications.map((item) =>
+    String(item.job_id ?? item.jobId ?? ""),
+  );
 
   // Fetch saved jobs with full details
   const { data: savedJobs = [], isLoading: loadingSavedJobs } = useQuery<
@@ -267,55 +260,57 @@ const SavedPage = () => {
   >({
     queryKey: ["savedJobsDetails", user?.id, savedJobIds],
     queryFn: async () => {
-      if (!user?.id || !savedJobIds || savedJobIds.length === 0) return [];
+      if (!user?.id || savedApplications.length === 0) return [];
 
       try {
-        const jobPromises = savedJobIds.map(async (jobId) => {
+        const jobPromises = savedApplications.map(async (application) => {
+          const jobId = String(application.job_id ?? application.jobId ?? "");
+          if (!jobId) return null;
           try {
-            const jobDetail = await fetchJobDetail(jobId);
-            if (!jobDetail) return null;
+            const jobDetail = await fetchJobDetail(jobId).catch(() => null);
+            const summary = application.job ?? {};
+            const job = { ...summary, ...(jobDetail ?? {}) };
 
-            // Extract job data
-            const jobTitle = (jobDetail.title ||
-              jobDetail.job_title ||
-              jobDetail.position ||
+            const jobTitle = (job.title ||
+              job.job_title ||
+              job.position ||
               "Untitled Position") as string;
 
             const companyName =
-              jobDetail.company_name ||
-              jobDetail.employer_name ||
-              (typeof jobDetail.company === "string"
-                ? jobDetail.company
+              job.company_name ||
+              job.employer_name ||
+              (typeof job.company === "string"
+                ? job.company
                 : null) ||
               "Unknown Company";
 
-            const jobCity = jobDetail.job_city || jobDetail.city || "";
-            const jobState = jobDetail.job_state || jobDetail.state || "";
-            const jobCountry = jobDetail.job_country || jobDetail.country || "";
+            const jobCity = job.job_city || job.city || "";
+            const jobState = job.job_state || job.state || "";
+            const jobCountry = job.job_country || job.country || "";
             const location =
-              jobDetail.job_location ||
-              jobDetail.location ||
+              job.job_location ||
+              job.location ||
               [jobCity, jobState, jobCountry].filter(Boolean).join(", ") ||
               "Location not specified";
 
             const logo =
-              jobDetail.employer_logo ||
-              jobDetail.company_logo ||
-              jobDetail.logo_url ||
-              (typeof jobDetail.company === "object" && jobDetail.company
+              job.employer_logo ||
+              job.company_logo ||
+              job.logo_url ||
+              (typeof job.company === "object" && job.company
                 ? (
-                    jobDetail.company as {
+                    job.company as {
                       logo?: string;
                       company_logo?: string;
                     }
                   ).logo ||
-                  (jobDetail.company as { company_logo?: string }).company_logo
+                  (job.company as { company_logo?: string }).company_logo
                 : undefined);
 
-            const salary = formatJobSalaryDisplay(jobDetail);
+            const salary = formatJobSalaryDisplay(job);
 
-            const employmentType = resolveJobEmploymentType(jobDetail);
-            const workArrangement = resolveJobWorkArrangement(jobDetail);
+            const employmentType = resolveJobEmploymentType(job);
+            const workArrangement = resolveJobWorkArrangement(job);
 
             return {
               id: jobId,
@@ -325,11 +320,13 @@ const SavedPage = () => {
                 typeof location === "string"
                   ? location
                   : "Location not specified",
-              url: jobDetail.url || "",
+              url: String(job.apply_url || job.url || ""),
               company_logo: logo,
               salary,
               employment_type: employmentType,
               work_arrangement: workArrangement,
+              status: application.status,
+              savedAt: application.applied_at ?? application.created_at ?? null,
             } as SavedJob;
           } catch (error) {
             console.error(`Error fetching job ${jobId}:`, error);
@@ -344,7 +341,7 @@ const SavedPage = () => {
         return [];
       }
     },
-    enabled: !!user && savedJobIds.length > 0,
+    enabled: !!user && savedApplications.length > 0,
   });
 
   // Save/unsave course mutation
@@ -375,19 +372,15 @@ const SavedPage = () => {
       if (!user?.id) {
         throw new Error("Please log in to save jobs.");
       }
-      await apiClient.post(`${API_ENDPOINTS.JOBS.SAVE_JOB}${jobId}/`);
+      await unsaveJob(jobId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["savedJobIds", user?.id] });
-      queryClient.invalidateQueries({
-        queryKey: ["savedJobsDetails", user?.id],
-      });
-      queryClient.invalidateQueries({ queryKey: ["profile"] });
+      void queryClient.invalidateQueries({ queryKey: MY_APPLICATIONS_QUERY_KEY });
       toast.success("Job removed from saved");
     },
-    onError: (error) => {
+    onError: (error: Error) => {
       console.error("Error updating saved jobs:", error);
-      toast.error("Failed to update saved jobs. Please try again.");
+      toast.error(error.message || "Failed to update saved jobs.");
     },
   });
 
@@ -564,7 +557,7 @@ const SavedPage = () => {
         {/* Saved Jobs Tab */}
         {activeTab === "jobs" && (
           <div className="space-y-6">
-            {loadingSavedJobs ? (
+            {loadingSavedJobs || loadingSavedApplications ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {[...Array(6)].map((_, i) => (
                   <Card key={i}>
@@ -576,6 +569,13 @@ const SavedPage = () => {
                   </Card>
                 ))}
               </div>
+            ) : savedApplicationsError ? (
+              <Card>
+                <CardContent className="p-8 text-center text-destructive">
+                  {(savedApplicationsError as Error).message ||
+                    "Could not load saved jobs."}
+                </CardContent>
+              </Card>
             ) : savedJobs.length === 0 ? (
               <Card>
                 <CardContent className="p-12 text-center">
@@ -619,6 +619,14 @@ const SavedPage = () => {
                         </div>
 
                         <div className="space-y-2 mb-4">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge>{applicationStatusLabel(job.status)}</Badge>
+                            {formatSavedAt(job.savedAt) ? (
+                              <span className="text-xs text-muted-foreground">
+                                Saved {formatSavedAt(job.savedAt)}
+                              </span>
+                            ) : null}
+                          </div>
                           {job.location && (
                             <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
                               <MapPin className="h-3 w-3 flex-shrink-0" />

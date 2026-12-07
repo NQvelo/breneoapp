@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMobile } from "@/hooks/use-mobile";
-import { useMyApplications } from "@/hooks/useMyApplications";
-import apiClient from "@/api/auth/apiClient";
-import { API_ENDPOINTS } from "@/api/auth/endpoints";
-import { fetchJobDetail } from "@/api/jobs/jobService";
+import {
+  useMyApplications,
+  useUpdateApplicationStatus,
+} from "@/hooks/useMyApplications";
 import {
   jobIdFromApplication,
   type JobApplicationItem,
@@ -15,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { useLongPressDrag } from "@/hooks/useLongPressDrag";
 import { CompanyLogo } from "@/components/jobs/CompanyLogo";
 
-type JobStatus = "saved" | "applied" | "review" | "interview" | "done";
+type JobStatus = "saved" | "applied" | "in_review" | "interview" | "done";
 
 interface ManagementJob {
   id: string;
@@ -29,11 +30,21 @@ interface ManagementJob {
   status: JobStatus;
 }
 
-function InsertionMarker() {
+function InsertionMarker({ height }: { height: number }) {
   return (
-    <div aria-hidden className="relative z-10 my-1 h-1 rounded-full bg-breneo-blue shadow-[0_0_10px_rgba(59,130,246,0.65)]">
-      <span className="absolute -left-1 -top-1.5 h-4 w-4 rounded-full border-2 border-white bg-breneo-blue shadow dark:border-[#242424]" />
-    </div>
+    <motion.div
+      layoutId="job-management-insertion-marker"
+      initial={{ opacity: 0, scale: 0.98 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.98 }}
+      transition={{
+        layout: { type: "spring", stiffness: 300, damping: 32, mass: 0.9 },
+        opacity: { duration: 0.16 },
+      }}
+      aria-hidden
+      style={{ height }}
+      className="my-1 w-full rounded-2xl border-2 border-dashed border-breneo-blue/60 bg-breneo-blue/5"
+    />
   );
 }
 
@@ -53,8 +64,8 @@ const columns: Array<{ id: JobStatus; label: string; dot: string; card: string; 
     chip: "bg-sky-100 text-sky-700 dark:bg-sky-900/60 dark:text-sky-200",
   },
   {
-    id: "review",
-    label: "Review",
+    id: "in_review",
+    label: "In review",
     dot: "bg-violet-500",
     card: "bg-violet-50 dark:bg-violet-950/40",
     chip: "bg-violet-100 text-violet-700 dark:bg-violet-900/60 dark:text-violet-200",
@@ -90,28 +101,18 @@ export function ProfileJobManagementView() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const isMobile = useMobile();
-  const { data: myApps, isLoading: loadingApplications } = useMyApplications(
-    Boolean(user?.id),
-  );
-  const [savedJobs, setSavedJobs] = useState<ManagementJob[]>([]);
-  const [loadingSaved, setLoadingSaved] = useState(true);
-  const [manualStatuses, setManualStatuses] = useState<Record<string, JobStatus>>({});
+  const {
+    data: myApps,
+    isLoading: loadingApplications,
+    error: applicationsError,
+  } = useMyApplications(Boolean(user?.id));
+  const updateApplicationStatus = useUpdateApplicationStatus();
   const [manualOrders, setManualOrders] = useState<
     Partial<Record<JobStatus, string[]>>
   >({});
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
-  const storageKey = `job-management-statuses:${user?.id ?? "guest"}`;
-  const orderStorageKey = `${storageKey}:order`;
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(storageKey);
-      setManualStatuses(stored ? (JSON.parse(stored) as Record<string, JobStatus>) : {});
-    } catch {
-      setManualStatuses({});
-    }
-  }, [storageKey]);
+  const orderStorageKey = `job-management-order:${user?.id ?? "guest"}`;
 
   useEffect(() => {
     try {
@@ -124,81 +125,12 @@ export function ProfileJobManagementView() {
     }
   }, [orderStorageKey]);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function loadSavedJobs() {
-      setLoadingSaved(true);
-      if (!user?.id) {
-        setSavedJobs([]);
-        setLoadingSaved(false);
-        return;
-      }
-      try {
-        const profile = await apiClient.get(API_ENDPOINTS.AUTH.PROFILE);
-        const rawIds = (profile.data as { saved_jobs?: unknown[] } | undefined)?.saved_jobs;
-        const ids = Array.isArray(rawIds)
-          ? rawIds
-              .map((item) => {
-                if (typeof item === "string" || typeof item === "number") return String(item);
-                if (item && typeof item === "object") {
-                  const object = item as Record<string, unknown>;
-                  return object.id != null
-                    ? String(object.id)
-                    : object.job_id != null
-                      ? String(object.job_id)
-                      : null;
-                }
-                return null;
-              })
-              .filter((id): id is string => Boolean(id))
-          : [];
-
-        const jobs = await Promise.all(
-          ids.map(async (id): Promise<ManagementJob | null> => {
-            try {
-              const detail = await fetchJobDetail(id);
-              if (!detail) return null;
-              const title = String(detail.title || detail.job_title || detail.position || "Untitled Position");
-              const company =
-                String(
-                  detail.company_name ||
-                    detail.employer_name ||
-                    (typeof detail.company === "string" ? detail.company : "") ||
-                    "Unknown Company",
-                );
-              const location = String(
-                detail.job_location ||
-                  detail.location ||
-                  [detail.job_city, detail.job_state, detail.job_country].filter(Boolean).join(", ") ||
-                  "Location not specified",
-              );
-              const logo =
-                (detail.employer_logo as string | undefined) ||
-                (detail.company_logo as string | undefined) ||
-                (detail.logo_url as string | undefined);
-              return { id, title, company, location, logo, status: "saved" };
-            } catch {
-              return null;
-            }
-          }),
-        );
-        if (!cancelled) setSavedJobs(jobs.filter((job): job is ManagementJob => Boolean(job)));
-      } catch {
-        if (!cancelled) setSavedJobs([]);
-      } finally {
-        if (!cancelled) setLoadingSaved(false);
-      }
-    }
-    loadSavedJobs();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id]);
-
   const appliedJobs = useMemo(() => {
     return (myApps?.applications ?? []).map((application: JobApplicationItem) => {
       const id = jobIdFromApplication(application);
       const job = application.job;
+      const status = application.status;
+      if (!id || !columns.some((column) => column.id === status)) return null;
       return {
         id,
         title: String(job?.title || "Job application"),
@@ -210,31 +142,27 @@ export function ProfileJobManagementView() {
           (typeof job?.company_logo === "string" && job.company_logo) ||
           undefined,
         appliedAt: formatAppliedDate(
-          typeof application.applied_at === "string" ? application.applied_at : undefined,
+          status === "saved"
+            ? typeof application.created_at === "string"
+              ? application.created_at
+              : undefined
+            : typeof application.applied_at === "string"
+              ? application.applied_at
+              : undefined,
         ),
         employerViewedCv: application.employer_viewed_cv === true,
         employerCvViewCount:
           typeof application.employer_cv_view_count === "number"
             ? application.employer_cv_view_count
             : undefined,
-        status: application.employer_viewed_cv === true ? ("review" as const) : ("applied" as const),
+        status: status as JobStatus,
       } satisfies ManagementJob;
-    }).filter((job) => Boolean(job.id));
+    }).filter((job): job is ManagementJob => job !== null);
   }, [myApps]);
 
   const jobs = useMemo(() => {
-    const merged = new Map<string, ManagementJob>();
-    for (const job of savedJobs) merged.set(job.id, job);
-    for (const job of appliedJobs) {
-      const saved = merged.get(job.id);
-      merged.set(job.id, { ...saved, ...job });
-    }
-    return Array.from(merged.values()).map((job) => {
-      const manual = manualStatuses[job.id];
-      if (manual) return { ...job, status: manual };
-      return job;
-    });
-  }, [savedJobs, appliedJobs, manualStatuses]);
+    return appliedJobs;
+  }, [appliedJobs]);
 
   function getOrderedJobs(status: JobStatus) {
     const order = manualOrders[status] ?? [];
@@ -251,7 +179,12 @@ export function ProfileJobManagementView() {
   }
 
   function moveJob(jobId: string, status: JobStatus, beforeId: string | null) {
-    const nextStatuses = { ...manualStatuses, [jobId]: status };
+    const job = jobs.find((item) => item.id === jobId);
+    if (!job) return;
+    if (job.status !== status) {
+      updateApplicationStatus.mutate({ jobId, status });
+      return;
+    }
     const nextOrders = { ...manualOrders };
     for (const column of columns) {
       nextOrders[column.id] = getOrderedJobs(column.id)
@@ -266,10 +199,8 @@ export function ProfileJobManagementView() {
       jobId,
     );
     nextOrders[status] = destinationOrder;
-    setManualStatuses(nextStatuses);
     setManualOrders(nextOrders);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(nextStatuses));
       localStorage.setItem(orderStorageKey, JSON.stringify(nextOrders));
     } catch {
       // Ignore storage restrictions; the board still updates for this session.
@@ -281,7 +212,7 @@ export function ProfileJobManagementView() {
     if (column) moveJob(jobId, column.id, beforeId);
   });
 
-  if (loadingSaved || loadingApplications) {
+  if (loadingApplications) {
     return (
       <div className="flex min-h-[280px] items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
@@ -289,8 +220,18 @@ export function ProfileJobManagementView() {
     );
   }
 
+  if (applicationsError) {
+    return (
+      <div className="p-8 text-center text-sm text-destructive">
+        {(applicationsError as Error).message ||
+          "Could not load job application statuses."}
+      </div>
+    );
+  }
+
   return (
     <div>
+      <LayoutGroup id="profile-job-management">
       <div className="flex overflow-x-auto rounded-3xl bg-white dark:bg-[#242424] scrollbar-hide">
         {columns.map((column) => {
           const columnJobs = getOrderedJobs(column.id);
@@ -333,11 +274,27 @@ export function ProfileJobManagementView() {
                   const isTouchDragging = touchDrag.draggingId === job.id;
                   return (
                     <React.Fragment key={job.id}>
-                      {touchDrag.dropPosition?.columnId === column.id &&
-                      touchDrag.dropPosition.beforeId === job.id ? (
-                        <InsertionMarker />
-                      ) : null}
-                      <article
+                      <AnimatePresence initial={false}>
+                        {touchDrag.dropPosition?.columnId === column.id &&
+                        touchDrag.dropPosition.beforeId === job.id ? (
+                          <InsertionMarker
+                            key="insertion-marker"
+                            height={touchDrag.draggedHeight ?? 100}
+                          />
+                        ) : null}
+                      </AnimatePresence>
+                      <motion.article
+                        layout="position"
+                        layoutId={`job-management-card-${job.id}`}
+                        transition={{
+                          layout: {
+                            type: "spring",
+                            stiffness: 300,
+                            damping: 32,
+                            mass: 0.9,
+                          },
+                          opacity: { duration: 0.14 },
+                        }}
                         data-long-press-drag
                         data-management-item={job.id}
                         draggable={!isMobile}
@@ -362,27 +319,14 @@ export function ProfileJobManagementView() {
                         onClick={() =>
                           navigate(`/jobs/${encodeURIComponent(job.id)}`)
                         }
-                        style={
-                          isTouchDragging && touchDrag.dragPosition
-                            ? {
-                                position: "fixed",
-                                left: touchDrag.dragPosition.left,
-                                top: touchDrag.dragPosition.top,
-                                width: touchDrag.dragPosition.width,
-                                zIndex: 100,
-                                pointerEvents: "none",
-                              }
-                            : undefined
-                        }
                         className={cn(
-                          "cursor-pointer select-none rounded-2xl p-4 transition-[transform,opacity,box-shadow] duration-200 ease-out",
+                          "cursor-pointer select-none rounded-2xl p-4",
                           column.card,
-                          isTouchDragging &&
-                            "cursor-grabbing shadow-2xl ring-2 ring-breneo-blue/50 scale-[1.03] rotate-1 transition-[transform,box-shadow] duration-150 ease-out",
                           (draggingId === job.id || isTouchDragging) &&
                             "opacity-90",
+                          isTouchDragging && "cursor-grabbing opacity-40",
                           touchDrag.nativeDraggingId === job.id &&
-                            "cursor-grabbing scale-[0.98] opacity-40 shadow-lg",
+                            "cursor-grabbing opacity-40",
                         )}
                       >
                       <div className="flex items-start gap-3">
@@ -407,7 +351,7 @@ export function ProfileJobManagementView() {
                         <div className="mt-3 flex flex-wrap gap-2">
                           {job.appliedAt ? (
                             <span className={cn("rounded-[10px] px-2.5 py-1 text-xs font-medium", column.chip)}>
-                              Applied: {job.appliedAt}
+                              {job.status === "saved" ? "Saved" : "Applied"}: {job.appliedAt}
                             </span>
                           ) : null}
                           {job.employerViewedCv ? (
@@ -417,19 +361,25 @@ export function ProfileJobManagementView() {
                           ) : null}
                         </div>
                       ) : null}
-                      </article>
+                      </motion.article>
                     </React.Fragment>
                   );
                 })}
-                {touchDrag.dropPosition?.columnId === column.id &&
-                touchDrag.dropPosition.beforeId === null ? (
-                  <InsertionMarker />
-                ) : null}
+                <AnimatePresence initial={false}>
+                  {touchDrag.dropPosition?.columnId === column.id &&
+                  touchDrag.dropPosition.beforeId === null ? (
+                    <InsertionMarker
+                      key="insertion-marker"
+                      height={touchDrag.draggedHeight ?? 100}
+                    />
+                  ) : null}
+                </AnimatePresence>
               </div>
             </section>
           );
         })}
       </div>
+      </LayoutGroup>
     </div>
   );
 }

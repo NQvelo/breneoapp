@@ -21,8 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useMobile } from "@/hooks/use-mobile";
 import {
-  recordExternalJobApplication,
-  type ExternalJobSnapshot,
+  confirmExternalApplication,
 } from "@/api/jobs/jobApplicationsApi";
 import { MY_APPLICATIONS_QUERY_KEY } from "@/hooks/useMyApplications";
 import {
@@ -36,7 +35,6 @@ interface ExternalApplyConfirmDialogProps {
   /** Logged in, job loaded, and it is an external (fetched) job. */
   enabled: boolean;
   alreadyApplied: boolean;
-  getSnapshot: () => ExternalJobSnapshot;
 }
 
 /**
@@ -47,7 +45,6 @@ export function ExternalApplyConfirmDialog({
   jobId,
   enabled,
   alreadyApplied,
-  getSnapshot,
 }: ExternalApplyConfirmDialogProps) {
   const t = useTranslation();
   const isMobile = useMobile();
@@ -89,7 +86,7 @@ export function ExternalApplyConfirmDialog({
   }, [enabled, jobId, shouldPrompt]);
 
   const confirmMutation = useMutation({
-    mutationFn: () => recordExternalJobApplication(jobId, getSnapshot()),
+    mutationFn: () => confirmExternalApplication(jobId),
     onSuccess: () => {
       clearPendingExternalApply();
       setOpen(false);

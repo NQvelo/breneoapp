@@ -23,6 +23,16 @@ This service provides a unified interface to fetch job listings from the Breneo 
 
 ## Usage
 
+### Save and apply tracking
+
+Authenticated job saves and applications use `jobApplicationsApi.ts` and the
+server-side `/api/app/*` BFF routes. The browser never sends the aggregator
+application key or calls its authenticated application endpoints directly.
+Saved and applied records are read from `GET /api/app/users/me/applications`;
+saved jobs use the `status=saved` filter. External applications are marked
+applied only after the user confirms submission, through the BFF confirmation
+route.
+
 ### Basic Job Search
 
 ```typescript

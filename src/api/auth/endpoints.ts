@@ -52,9 +52,6 @@ export const API_ENDPOINTS = {
     BOG_AUTH: "/api/payments/bog/auth/",
     BOG_CREATE_ORDER: "/api/payments/bog/orders/",
   },
-  JOBS: {
-    SAVE_JOB: "/api/save-job/", // Use with job_id: /api/save-job/<job_id>/
-  },
   INDUSTRIES: "/api/industries/",
   EMPLOYER: {
     REGISTER: "/api/employer/register/",

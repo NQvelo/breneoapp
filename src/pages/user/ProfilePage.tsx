@@ -124,6 +124,15 @@ import { ProfileAppliedView } from "@/components/profile/ProfileAppliedView";
 import { ProfileViewSwitcher } from "@/components/profile/ProfileViewSwitcher";
 import { ProfileJobManagementView } from "@/components/profile/ProfileJobManagementView";
 import { ProfileCourseManagementView } from "@/components/profile/ProfileCourseManagementView";
+import {
+  MY_APPLICATIONS_QUERY_KEY,
+  useMySavedApplications,
+} from "@/hooks/useMyApplications";
+import {
+  applicationStatusLabel,
+  toggleSavedJob,
+} from "@/api/jobs/jobApplicationsApi";
+import { ApplicationStatusSelect } from "@/components/jobs/ApplicationStatusSelect";
 function PersonalInfoMenuRow({
   icon,
   iconClassName,
@@ -273,6 +282,9 @@ interface SavedJob {
   salary?: string;
   employment_type?: string;
   work_arrangement?: string;
+  status?: string;
+  savedAt?: string | null;
+  updatedAt?: string | null;
   matchPercentage?: number;
 }
 
@@ -775,38 +787,11 @@ const ProfilePage = () => {
     [workExperiences],
   );
 
-  // Fetch saved job IDs
-  const { data: savedJobIds = [] } = useQuery<string[]>({
-    queryKey: ["savedJobIds", user?.id],
-    queryFn: async () => {
-      if (!user?.id) return [];
-      try {
-        const profileResponse = await apiClient.get(API_ENDPOINTS.AUTH.PROFILE);
-        const savedJobsArray = profileResponse.data?.saved_jobs || [];
-
-        // Handle both array of IDs and array of objects
-        if (!Array.isArray(savedJobsArray)) return [];
-
-        return savedJobsArray
-          .map((item: unknown) => {
-            if (typeof item === "string" || typeof item === "number") {
-              return String(item);
-            }
-            if (item && typeof item === "object") {
-              const obj = item as Record<string, unknown>;
-              if (obj.id) return String(obj.id);
-              if (obj.job_id) return String(obj.job_id);
-            }
-            return null;
-          })
-          .filter((id): id is string => id !== null);
-      } catch (error) {
-        console.error("Error fetching saved job IDs:", error);
-        return [];
-      }
-    },
-    enabled: !!user?.id,
-  });
+  const { data: savedApplications = [] } = useMySavedApplications(!!user?.id);
+  const savedJobIds = useMemo(
+    () => savedApplications.map((item) => String(item.job_id ?? item.jobId ?? "")),
+    [savedApplications],
+  );
 
   // Fetch saved jobs with details
   const { data: savedJobs = [], isLoading: loadingSavedJobs } = useQuery<
@@ -815,6 +800,7 @@ const ProfilePage = () => {
     queryKey: [
       "savedJobs",
       user?.id,
+      savedJobIds,
       userSkillsForMatch.join("|"),
       experienceForMatch.seniority,
       experienceForMatch.yearsExperienceTotal,
@@ -822,33 +808,17 @@ const ProfilePage = () => {
     queryFn: async () => {
       if (!user?.id) return [];
       try {
-        const profileResponse = await apiClient.get(API_ENDPOINTS.AUTH.PROFILE);
-        const savedJobsArray = profileResponse.data?.saved_jobs || [];
-
-        if (!Array.isArray(savedJobsArray) || savedJobsArray.length === 0) {
-          return [];
-        }
-
-        // Extract job IDs
-        const jobIds = savedJobsArray
-          .map((item: unknown) => {
-            if (typeof item === "string" || typeof item === "number") {
-              return String(item);
-            }
-            if (item && typeof item === "object") {
-              const obj = item as Record<string, unknown>;
-              if (obj.id) return String(obj.id);
-              if (obj.job_id) return String(obj.job_id);
-            }
-            return null;
-          })
-          .filter((id): id is string => id !== null);
+        if (savedJobIds.length === 0) return [];
+        const jobIds = savedJobIds;
 
         // Fetch job details for each ID using logic from SavedPage.tsx
         const jobPromises = jobIds.map(async (jobId) => {
           try {
             const jobDetail = await fetchJobDetail(jobId);
             if (!jobDetail) return null;
+            const application = savedApplications.find(
+              (item) => String(item.job_id ?? item.jobId ?? "") === jobId,
+            );
 
             // Extract job data
             const jobTitle = (jobDetail.title ||
@@ -915,6 +885,10 @@ const ProfilePage = () => {
               salary,
               employment_type: employmentType,
               work_arrangement: workArrangement,
+              status: application?.status,
+              savedAt:
+                application?.applied_at ?? application?.created_at ?? null,
+              updatedAt: application?.updated_at ?? null,
               matchPercentage,
             } as SavedJob;
           } catch (error) {
@@ -933,7 +907,7 @@ const ProfilePage = () => {
         return [];
       }
     },
-    enabled: !!user?.id,
+    enabled: !!user?.id && savedJobIds.length > 0,
   });
 
   // Save job mutation
@@ -942,51 +916,22 @@ const ProfilePage = () => {
       if (!user?.id) {
         throw new Error("Please log in to save jobs.");
       }
-      await apiClient.post(`${API_ENDPOINTS.JOBS.SAVE_JOB}${jobId}/`);
+      return toggleSavedJob(
+        jobId,
+        savedJobIds.includes(String(jobId)),
+      );
     },
-    onMutate: async (jobId: string) => {
-      await queryClient.cancelQueries({ queryKey: ["savedJobIds", user?.id] });
-      await queryClient.cancelQueries({ queryKey: ["savedJobs", user?.id] });
-
-      const previousSavedJobIds = queryClient.getQueryData<string[]>([
-        "savedJobIds",
-        user?.id,
-      ]);
-
-      queryClient.setQueryData<string[]>(["savedJobIds", user?.id], (prev) => {
-        if (!prev) return prev;
-        const idString = String(jobId);
-        return prev.includes(idString)
-          ? prev.filter((j) => j !== idString)
-          : [...prev, idString];
-      });
-
-      return { previousSavedJobIds };
-    },
-    onError: (error, jobId, context) => {
-      if (context?.previousSavedJobIds && user?.id) {
-        queryClient.setQueryData(
-          ["savedJobIds", user?.id],
-          context.previousSavedJobIds,
-        );
-      }
+    onError: (error: Error) => {
       console.error("Error updating saved jobs:", error);
-      toast.error("Failed to update saved jobs. Please try again.");
+      toast.error(error.message || "Failed to update saved jobs.");
     },
     onSuccess: (_, jobId) => {
-      queryClient.invalidateQueries({ queryKey: ["savedJobIds", user?.id] });
-      queryClient.invalidateQueries({ queryKey: ["savedJobs", user?.id] });
-      queryClient.invalidateQueries({ queryKey: ["profile"] });
-
-      const savedJobsList = queryClient.getQueryData<string[]>([
-        "savedJobIds",
-        user?.id,
-      ]);
-      const isCurrentlySaved = savedJobsList?.includes(String(jobId));
+      void queryClient.invalidateQueries({ queryKey: MY_APPLICATIONS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["savedJobs", user?.id] });
       toast.success(
-        isCurrentlySaved
+        savedJobIds.includes(String(jobId))
           ? "Removed from saved jobs."
-          : "Job saved to your profile.",
+          : "Job saved.",
       );
     },
   });
@@ -2812,6 +2757,22 @@ const ProfilePage = () => {
                               <h4 className="font-bold text-base mb-2 line-clamp-2 leading-6">
                                 {job.title}
                               </h4>
+                              <div className="mb-2 flex flex-wrap items-center gap-2">
+                                <Badge>
+                                  {applicationStatusLabel(job.status)}
+                                </Badge>
+                                {job.savedAt ? (
+                                  <span className="text-xs text-muted-foreground">
+                                    Saved{" "}
+                                    {new Date(job.savedAt).toLocaleDateString()}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <ApplicationStatusSelect
+                                jobId={job.id}
+                                status={job.status}
+                                updatedAt={job.updatedAt}
+                              />
 
                               <JobListingMetaBadges
                                 className="mt-1"
@@ -2906,6 +2867,11 @@ const ProfilePage = () => {
                                           </div>
                                         ) : null}
                                       </div>
+                                      <ApplicationStatusSelect
+                                        jobId={job.id}
+                                        status={job.status}
+                                        updatedAt={job.updatedAt}
+                                      />
                                     </div>
                                   </div>
                                 </div>

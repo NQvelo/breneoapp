@@ -24,8 +24,6 @@ import { CompanyLogo } from "@/components/jobs/CompanyLogo";
 import { useMobile } from "@/hooks/use-mobile";
 import { useInfiniteScroll } from "@/hooks/useInfiniteScroll";
 import { getJobAggregatorClient } from "@/api/httpClients";
-import apiClient from "@/api/auth/apiClient";
-import { API_ENDPOINTS } from "@/api/auth/endpoints";
 import { fetchActiveJobs, type ApiJob } from "@/api/jobs";
 import type { JobDetail, JobFilters } from "@/api/jobs/types";
 import { useAuth } from "@/contexts/AuthContext";
@@ -38,6 +36,11 @@ import {
 import { getMatchQualityLabel } from "@/utils/jobMatchUtils";
 import { matchJobAsShownOnJobPost } from "@/utils/displayedJobMatch";
 import { useUserSkillsForMatch } from "@/hooks/useUserSkillsForMatch";
+import {
+  MY_APPLICATIONS_QUERY_KEY,
+  useMySavedApplications,
+} from "@/hooks/useMyApplications";
+import { toggleSavedJob } from "@/api/jobs/jobApplicationsApi";
 import { useUserExperienceForMatch } from "@/hooks/useUserExperienceForMatch";
 import { decodeCompanyParam } from "@/utils/companyPagePath";
 
@@ -362,20 +365,11 @@ const CompanyPage = () => {
     setHasMore(Boolean(data.hasMore) && matched.length > 0);
   }, [jobsQuery.data, page, requestedName]);
 
-  const { data: savedJobIds = [] } = useQuery<string[]>({
-    queryKey: ["savedJobs", user?.id],
-    queryFn: async () => {
-      if (!user) return [];
-      try {
-        const profileResponse = await apiClient.get(API_ENDPOINTS.AUTH.PROFILE);
-        const saved = profileResponse.data?.saved_jobs || [];
-        return saved.map((id: string | number) => String(id));
-      } catch {
-        return [];
-      }
-    },
-    enabled: !!user,
-  });
+  const { data: savedApplications = [] } = useMySavedApplications(!!user);
+  const savedJobIds = useMemo(
+    () => savedApplications.map((item) => String(item.job_id ?? item.jobId ?? "")),
+    [savedApplications],
+  );
 
   const { userSkills: userSkillsForMatch } = useUserSkillsForMatch(user?.id);
   const { experience } = useUserExperienceForMatch(user?.id);
@@ -415,15 +409,14 @@ const CompanyPage = () => {
   const saveJobMutation = useMutation({
     mutationFn: async (job: CompanyJob) => {
       if (!user) throw new Error("User not logged in");
-      await apiClient.post(`${API_ENDPOINTS.JOBS.SAVE_JOB}${job.id}/`);
+      return toggleSavedJob(job.id, job.isSaved);
     },
     onSuccess: (_, job) => {
-      queryClient.invalidateQueries({ queryKey: ["savedJobs", user?.id] });
-      queryClient.invalidateQueries({ queryKey: ["profile"] });
+      void queryClient.invalidateQueries({ queryKey: MY_APPLICATIONS_QUERY_KEY });
       toast.success(job.isSaved ? "Job Unsaved" : "Job Saved");
     },
-    onError: () => {
-      toast.error("Failed to save job");
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to save job");
     },
   });
 

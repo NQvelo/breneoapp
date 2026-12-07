@@ -1,16 +1,25 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { TokenManager } from "@/api/auth/tokenManager";
 import {
   AppBffAuthError,
   fetchAllMyApplications,
-  fetchMyApplications,
-  fetchMyExternalApplications,
+  applicationStatusLabel,
+  isJobApplicationStatus,
   jobIdFromApplication,
+  updateApplicationStatus,
+  type JobApplicationStatus,
   type JobApplicationItem,
   type MyApplicationsPage,
 } from "@/api/jobs/jobApplicationsApi";
 
 export const MY_APPLICATIONS_QUERY_KEY = ["myApplications"] as const;
+const SUBMITTED_APPLICATION_STATUSES = new Set([
+  "applied",
+  "in_review",
+  "interview",
+  "done",
+]);
 
 export interface MyApplicationsResult {
   applications: JobApplicationItem[];
@@ -27,33 +36,98 @@ export interface ApplicationCounts {
   interviews: number;
 }
 
-/** External applications are optional extras; never fail the in-app list because of them. */
-async function fetchExternalApplicationsSafe(): Promise<JobApplicationItem[]> {
-  try {
-    return await fetchMyExternalApplications();
-  } catch (err) {
-    if (err instanceof AppBffAuthError) throw err;
-    console.warn("Could not load external job applications:", err);
-    return [];
-  }
+export function useUpdateApplicationStatus() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      jobId,
+      status,
+    }: {
+      jobId: string;
+      status: JobApplicationStatus;
+    }) => updateApplicationStatus(jobId, status),
+    onSuccess: (updated, variables) => {
+      const updatedApplication = {
+        ...updated,
+        job_id: updated.job_id ?? updated.jobId ?? variables.jobId,
+      };
+      const savedQueryKey = [...MY_APPLICATIONS_QUERY_KEY, "saved"];
+      queryClient.setQueryData<MyApplicationsResult>(
+        MY_APPLICATIONS_QUERY_KEY,
+        (previous) => {
+          if (!previous) return previous;
+          let found = false;
+          const applications = previous.applications.map((application) => {
+            if (jobIdFromApplication(application) !== variables.jobId) {
+              return application;
+            }
+            found = true;
+            return {
+              ...application,
+              ...updatedApplication,
+              job: updatedApplication.job ?? application.job,
+            };
+          });
+          if (!found && updatedApplication.status === "saved") {
+            applications.push(updatedApplication);
+          }
+          const appliedJobIds = new Set(
+            applications
+              .filter(
+                (application) =>
+                  application.status &&
+                  isJobApplicationStatus(application.status) &&
+                  application.status !== "saved",
+              )
+              .map(jobIdFromApplication)
+              .filter(Boolean),
+          );
+          return { ...previous, applications, appliedJobIds };
+        },
+      );
+      queryClient.setQueryData<JobApplicationItem[]>(
+        savedQueryKey,
+        (previous) => {
+          const applications = previous ?? [];
+          const exists = applications.some(
+            (application) =>
+              jobIdFromApplication(application) === variables.jobId,
+          );
+          if (updatedApplication.status !== "saved") {
+            return applications.filter(
+              (application) =>
+                jobIdFromApplication(application) !== variables.jobId,
+            );
+          }
+          if (!exists) return [...applications, updatedApplication];
+          return applications.map((application) =>
+            jobIdFromApplication(application) === variables.jobId
+              ? {
+                  ...application,
+                  ...updatedApplication,
+                  job: updatedApplication.job ?? application.job,
+                }
+              : application,
+          );
+        },
+      );
+      void queryClient.invalidateQueries({
+        queryKey: MY_APPLICATIONS_QUERY_KEY,
+      });
+      toast.success(
+        `Status updated to ${applicationStatusLabel(updatedApplication.status)}.`,
+      );
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Could not update application status.");
+    },
+  });
 }
 
 function appliedAtMs(item: JobApplicationItem): number {
-  const t = new Date(String(item.applied_at ?? "")).getTime();
+  const t = new Date(String(item.applied_at ?? item.created_at ?? "")).getTime();
   return Number.isFinite(t) ? t : 0;
-}
-
-/** In-app applications win when the same job id appears in both lists. */
-function mergeApplications(
-  inApp: JobApplicationItem[],
-  external: JobApplicationItem[],
-): JobApplicationItem[] {
-  const seen = new Set(inApp.map(jobIdFromApplication).filter(Boolean));
-  const extra = external.filter((item) => {
-    const id = jobIdFromApplication(item);
-    return id && !seen.has(id);
-  });
-  return [...inApp, ...extra].sort((a, b) => appliedAtMs(b) - appliedAtMs(a));
 }
 
 /** Counts across all pages of the user's applications (same data as the Applied Jobs page). */
@@ -61,26 +135,17 @@ export function useMyApplicationCounts(enabled: boolean) {
   return useQuery({
     queryKey: [...MY_APPLICATIONS_QUERY_KEY, "all-counts"],
     queryFn: async (): Promise<ApplicationCounts> => {
-      const [{ items, pagination }, external] = await Promise.all([
-        fetchAllMyApplications(),
-        fetchExternalApplicationsSafe(),
-      ]);
-      const inAppTotal = Math.max(pagination?.total ?? 0, items.length);
-      const externalOnly = mergeApplications(items, external).length - items.length;
+      const { items } = await fetchAllMyApplications();
       return {
-        applied: inAppTotal + externalOnly,
+        applied: items.filter((app) => app.status !== "saved").length,
         viewedByEmployer: items.filter(
           (app) => app.employer_viewed_cv === true,
         ).length,
-        interviews: items.filter((app) =>
-          String(app.status ?? "")
-            .toLowerCase()
-            .includes("interview"),
-        ).length,
+        interviews: items.filter((app) => app.status === "interview").length,
       };
     },
     enabled: enabled && Boolean(TokenManager.getAccessToken()),
-    staleTime: 60_000,
+    staleTime: 0,
     retry: (failureCount, error) => {
       if (error instanceof AppBffAuthError) return false;
       return failureCount < 1;
@@ -92,15 +157,16 @@ export function useMyApplications(enabled: boolean) {
   return useQuery({
     queryKey: MY_APPLICATIONS_QUERY_KEY,
     queryFn: async (): Promise<MyApplicationsResult> => {
-      const [page, external] = await Promise.all([
-        fetchMyApplications(1),
-        fetchExternalApplicationsSafe(),
-      ]);
-      const applications = mergeApplications(page.items, external);
+      const page = await fetchAllMyApplications();
+      const applications = [...page.items].sort(
+        (a, b) => appliedAtMs(b) - appliedAtMs(a),
+      );
       const appliedJobIds = new Set<string>();
       for (const app of applications) {
         const id = jobIdFromApplication(app);
-        if (id) appliedJobIds.add(id);
+        if (id && app.status && SUBMITTED_APPLICATION_STATUSES.has(app.status)) {
+          appliedJobIds.add(id);
+        }
       }
       return {
         applications,
@@ -109,7 +175,24 @@ export function useMyApplications(enabled: boolean) {
       };
     },
     enabled: enabled && Boolean(TokenManager.getAccessToken()),
-    staleTime: 60_000,
+    staleTime: 0,
+    refetchInterval: 60_000,
+    retry: (failureCount, error) => {
+      if (error instanceof AppBffAuthError) return false;
+      return failureCount < 1;
+    },
+  });
+}
+
+export function useMySavedApplications(enabled: boolean) {
+  return useQuery({
+    queryKey: [...MY_APPLICATIONS_QUERY_KEY, "saved"],
+    queryFn: async () => {
+      const { items } = await fetchAllMyApplications("saved");
+      return items.filter((item) => item.status === "saved");
+    },
+    enabled: enabled && Boolean(TokenManager.getAccessToken()),
+    staleTime: 0,
     retry: (failureCount, error) => {
       if (error instanceof AppBffAuthError) return false;
       return failureCount < 1;

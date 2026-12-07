@@ -57,7 +57,12 @@ import {
   type DailyPickJob,
 } from "@/components/home/DashboardAnalytics";
 import { DashboardProfileWelcome } from "@/components/home/DashboardProfileWelcome";
-import { useMyApplicationCounts } from "@/hooks/useMyApplications";
+import {
+  MY_APPLICATIONS_QUERY_KEY,
+  useMyApplicationCounts,
+  useMySavedApplications,
+} from "@/hooks/useMyApplications";
+import { toggleSavedJob } from "@/api/jobs/jobApplicationsApi";
 import { useNeedsProfileForMatching } from "@/hooks/useNeedsProfileForMatching";
 import { JobListingMetaBadges } from "@/components/jobs/JobListingMetaBadges";
 import { createAcademySlug } from "@/utils/academyUtils";
@@ -377,9 +382,10 @@ const UserHome = () => {
     enabled: !!user,
   });
 
+  const { data: savedApplications = [] } = useMySavedApplications(!!user);
   const savedJobs = useMemo(
-    () => extractSavedIds(profileData?.saved_jobs, ["id", "job_id", "jobId"]),
-    [profileData],
+    () => savedApplications.map((item) => String(item.job_id ?? item.jobId ?? "")),
+    [savedApplications],
   );
 
   const savedCourseIds = useMemo(
@@ -416,30 +422,15 @@ const UserHome = () => {
     }
   }, [worldwideJobsError]);
 
-  // Save/unsave job mutation (uses backend save-job endpoint)
   const saveJobMutation = useMutation({
     mutationFn: async (job: Job) => {
       if (!user) throw new Error("User not logged in");
       if (!job.id) throw new Error("Job ID is required");
 
-      const jobId = String(job.id);
-      const isSaved = job.is_saved;
-
-      try {
-        const endpoint = `${API_ENDPOINTS.JOBS.SAVE_JOB}${jobId}/`;
-
-        // Backend toggles save/unsave on POST
-        await apiClient.post(endpoint);
-      } catch (error: unknown) {
-        const errorMessage =
-          error instanceof Error
-            ? error.message
-            : "Failed to save job. Please try again.";
-        throw new Error(errorMessage);
-      }
+      return toggleSavedJob(String(job.id), job.is_saved);
     },
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["profile", user?.id] });
+      void queryClient.invalidateQueries({ queryKey: MY_APPLICATIONS_QUERY_KEY });
       toast.success(variables.is_saved ? "Job Unsaved" : "Job Saved");
     },
     onError: (error: Error) => {

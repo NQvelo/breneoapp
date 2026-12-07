@@ -18,6 +18,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserSkillsForMatch } from "@/hooks/useUserSkillsForMatch";
 import {
+  MY_APPLICATIONS_QUERY_KEY,
+  useMySavedApplications,
+} from "@/hooks/useMyApplications";
+import { toggleSavedJob } from "@/api/jobs/jobApplicationsApi";
+import {
   Search,
   Bookmark,
   MapPin,
@@ -348,21 +353,11 @@ const JobSearchResultsPage = () => {
   }, [searchParams]);
 
   // Fetch saved jobs
-  const { data: savedJobs = [] } = useQuery<string[]>({
-    queryKey: ["savedJobs", user?.id],
-    queryFn: async () => {
-      if (!user) return [];
-      try {
-        const profileResponse = await apiClient.get(API_ENDPOINTS.AUTH.PROFILE);
-        const savedJobsArray = profileResponse.data?.saved_jobs || [];
-        return savedJobsArray.map((id: string | number) => String(id));
-      } catch (error) {
-        console.error("Error fetching saved jobs:", error);
-        return [];
-      }
-    },
-    enabled: !!user,
-  });
+  const { data: savedApplications = [] } = useMySavedApplications(!!user);
+  const savedJobs = useMemo(
+    () => savedApplications.map((item) => String(item.job_id ?? item.jobId ?? "")),
+    [savedApplications],
+  );
 
   const filtersKey = useMemo(
     () =>
@@ -538,25 +533,10 @@ const JobSearchResultsPage = () => {
       if (!user) throw new Error("User not logged in");
       if (!job.id) throw new Error("Job ID is required");
 
-      const jobId = String(job.id);
-      const isSaved = job.is_saved;
-
-      try {
-        const endpoint = `${API_ENDPOINTS.JOBS.SAVE_JOB}${jobId}/`;
-
-        // Backend toggles save/unsave on POST
-        await apiClient.post(endpoint);
-      } catch (error: unknown) {
-        const errorMessage =
-          error instanceof Error
-            ? error.message
-            : "Failed to save job. Please try again.";
-        throw new Error(errorMessage);
-      }
+      return toggleSavedJob(String(job.id), job.is_saved);
     },
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["savedJobs", user?.id] });
-      queryClient.invalidateQueries({ queryKey: ["profile"] });
+      void queryClient.invalidateQueries({ queryKey: MY_APPLICATIONS_QUERY_KEY });
       toast.success(variables.is_saved ? "Job Unsaved" : "Job Saved");
     },
     onError: (error: Error) => {

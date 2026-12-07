@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { Lottie } from "lottie-react";
 import { interviewApi } from "@/api/interview/interviewApi";
 import type {
   StartInterviewParams,
@@ -13,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage, useTranslation } from "@/contexts/LanguageContext";
 import { useUnreadNotificationCount } from "@/hooks/useUnreadNotificationCount";
 import { useUserXp } from "@/hooks/useUserXp";
+import { cn } from "@/lib/utils";
 import { isOnboardingRoleId } from "@/onboarding/onboardingAnswers";
 import { getRole } from "@/utils/getRole";
 import { ArrowLeft, Bell, Loader2, Mic, Moon, Send, Sun, Zap } from "@/components/icons";
@@ -410,7 +412,11 @@ export function TextInterviewChat() {
           void sendAnswer();
         }}
       >
-        <div className="flex w-full items-center gap-2">
+        <div className="relative flex w-full items-center pl-[7.5rem]">
+          <BreneoAvatar
+            animated
+            className="pointer-events-none absolute left-0 top-1/2 z-10 mt-0 h-28 w-28 -translate-y-1/2 overflow-visible rounded-none bg-transparent md:mt-2"
+          />
           <div className="relative min-w-0 flex-1">
             {recording && recordingStream && recordingAudio ? (
               <>
@@ -419,7 +425,7 @@ export function TextInterviewChat() {
                   audioContext={recordingAudio}
                   className="pr-11 md:hidden"
                 />
-                <div className="hidden h-[3.2rem] min-w-0 items-center overflow-hidden rounded-md border border-input bg-input md:flex">
+                <div className="hidden h-[3.2rem] min-w-0 items-center overflow-hidden rounded-full border border-input bg-input md:flex">
                   <VoiceWave
                     stream={recordingStream}
                     audioContext={recordingAudio}
@@ -454,45 +460,52 @@ export function TextInterviewChat() {
                 placeholder={t.courses.textChatPlaceholder}
                 disabled={busy || finished || !questionId || transcribing}
                 rows={1}
-                className="h-[3.2rem] min-h-[3.2rem] max-h-36 resize-none py-3 pr-11 text-base md:text-sm"
+                className="h-[3.2rem] min-h-[3.2rem] max-h-36 resize-none rounded-full border-gray-200 bg-gray-100 py-3 pl-5 pr-14 text-base shadow-none dark:border-gray-700 dark:bg-[#2b2b2b] md:text-sm"
               />
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={busy || finished || !questionId || transcribing}
-              aria-label={
-                recording ? t.courses.textChatStopRecording : t.courses.textChatRecord
-              }
-              aria-pressed={recording}
-              onClick={() => {
-                void toggleRecording();
-              }}
-              className={`absolute right-1.5 top-1/2 h-8 w-8 -translate-y-1/2 bg-transparent shadow-none hover:bg-transparent ${
-                recording ? "text-rose-500" : "text-muted-foreground"
-              }`}
-            >
-              {transcribing ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Mic className={`h-4 w-4 ${recording ? "animate-pulse" : ""}`} />
-              )}
-            </Button>
-          </div>
-          <Button
-            type="submit"
-            size="icon"
-            disabled={busy || finished || !questionId || !draft.trim()}
-            aria-label={t.courses.textChatSend}
-            className="h-[3.2rem] w-[3.2rem] shrink-0 rounded-md bg-breneo-blue text-white hover:bg-breneo-blue/90"
-          >
-            {busy && messages.length > 0 ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+            {draft.trim() ? (
+              <Button
+                type="submit"
+                size="icon"
+                disabled={busy || finished || !questionId}
+                aria-label={t.courses.textChatSend}
+                className="absolute right-1.5 top-1/2 h-9 w-9 -translate-y-1/2 rounded-full bg-breneo-blue text-white hover:bg-breneo-blue/90"
+              >
+                {busy && messages.length > 0 ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+              </Button>
             ) : (
-              <Send className="h-4 w-4" />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={busy || finished || !questionId || transcribing}
+                aria-label={
+                  recording
+                    ? t.courses.textChatStopRecording
+                    : t.courses.textChatRecord
+                }
+                aria-pressed={recording}
+                onClick={() => {
+                  void toggleRecording();
+                }}
+                className={`absolute right-1.5 top-1/2 h-8 w-8 -translate-y-1/2 bg-transparent shadow-none hover:bg-transparent ${
+                  recording ? "text-rose-500" : "text-muted-foreground"
+                }`}
+              >
+                {transcribing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Mic
+                    className={`h-4 w-4 ${recording ? "animate-pulse" : ""}`}
+                  />
+                )}
+              </Button>
             )}
-          </Button>
+          </div>
         </div>
       </form>
     </div>
@@ -557,7 +570,7 @@ function VoiceWave({
       className={`flex items-center gap-2 overflow-hidden ${
         embedded
           ? "h-full w-[42%] max-w-xs shrink-0 border-r border-input px-3"
-          : "h-[3.2rem] min-w-0 flex-1 rounded-md border border-input bg-input pl-3"
+          : "h-[3.2rem] min-w-0 flex-1 rounded-full border border-input bg-input pl-3"
       } ${className}`}
     >
       <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rose-500" />
@@ -591,12 +604,44 @@ function showBreneoAvatar(messages: ChatMessage[], index: number) {
   return !userHasReplied && message.kind === "text";
 }
 
-function BreneoAvatar() {
+function BreneoAvatar({
+  className,
+  animated = false,
+}: {
+  className?: string;
+  animated?: boolean;
+}) {
+  if (animated) {
+    return (
+      <span
+        role="img"
+        aria-label="Breneo AI"
+        className={cn(
+          "relative h-10 w-10 shrink-0 rounded-full bg-white dark:bg-[#242424]",
+          className,
+        )}
+      >
+        <span className="breneo-ai-chat-float absolute inset-0">
+          <Lottie
+            src="/lovable-uploads/breneo-ai-chat-animation.json"
+            loop
+            autoplay
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full"
+          />
+        </span>
+      </span>
+    );
+  }
+
   return (
     <img
-      src="/pwa/icon-96.png"
-      alt="Breneo"
-      className="h-9 w-9 shrink-0 rounded-full bg-white object-cover ring-1 ring-black/5 dark:bg-[#242424] dark:ring-white/10"
+      src="/lovable-uploads/breneo-ai-chat.png"
+      alt="Breneo AI"
+      className={cn(
+        "h-10 w-10 shrink-0 rounded-full bg-white object-contain dark:bg-[#242424]",
+        className,
+      )}
     />
   );
 }
@@ -662,7 +707,7 @@ function ChatBubble({
 
   return (
     <div className={`flex w-full min-w-0 items-end gap-2 md:w-1/2 md:max-w-[50%] md:pr-6 ${apart ? "mt-4" : ""}`}>
-      {showAvatar ? <BreneoAvatar /> : <span className="w-9 shrink-0" />}
+      {showAvatar ? <BreneoAvatar /> : <span className="w-10 shrink-0" />}
       <div className="min-w-0 flex-1">
         {showAvatar ? (
           <p className="mb-1 text-xs font-medium text-muted-foreground">Breneo Ai</p>

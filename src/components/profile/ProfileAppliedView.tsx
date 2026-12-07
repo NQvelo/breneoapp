@@ -15,7 +15,9 @@ import { Bookmark } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { CompanyNameLink } from "@/components/jobs/CompanyNameLink";
 import { CompanyLogo } from "@/components/jobs/CompanyLogo";
+import { ApplicationStatusSelect } from "@/components/jobs/ApplicationStatusSelect";
 import {
+  applicationStatusLabel,
   jobIdFromApplication,
   type JobApplicationItem,
 } from "@/api/jobs/jobApplicationsApi";
@@ -62,9 +64,11 @@ export function ProfileAppliedView({ activeTab }: ProfileAppliedViewProps) {
   const enabled = Boolean(user?.id);
   const { data: enrolledCourses = [], isLoading: loadingCourses } =
     useEnrolledCourses(enabled && activeTab === "courses", user?.id);
-  const { data: myApps, isLoading: loadingJobs } = useMyApplications(
-    enabled && activeTab === "jobs",
-  );
+  const {
+    data: myApps,
+    isLoading: loadingJobs,
+    error: applicationsError,
+  } = useMyApplications(enabled && activeTab === "jobs");
   const appliedJobs = myApps?.applications ?? [];
   const queryClient = useQueryClient();
   const { data: savedCourseIds = [] } = useQuery<string[]>({
@@ -145,6 +149,11 @@ export function ProfileAppliedView({ activeTab }: ProfileAppliedViewProps) {
       <div className="rounded-3xl bg-white dark:bg-[#242424] overflow-hidden">
         {loadingJobs ? (
           <LoadingState />
+        ) : applicationsError ? (
+          <div className="p-8 text-center text-sm text-destructive">
+            {(applicationsError as Error).message ||
+              "Could not load job applications."}
+          </div>
         ) : appliedJobs.length === 0 ? (
           <EmptyState
             icon={Briefcase}
@@ -164,8 +173,13 @@ export function ProfileAppliedView({ activeTab }: ProfileAppliedViewProps) {
                 (job?.company_name && String(job.company_name)) || "";
               const location = (job?.location && String(job.location)) || "";
               const logo = jobLogoFromApplication(item);
+              const status = item.status;
               const when = formatAppliedDate(
-                typeof item.applied_at === "string" ? item.applied_at : undefined,
+                typeof item.applied_at === "string"
+                  ? item.applied_at
+                  : typeof item.created_at === "string"
+                    ? item.created_at
+                    : undefined,
               );
               const employerViewedCv = item.employer_viewed_cv === true;
               const employerCvViewCount =
@@ -190,6 +204,9 @@ export function ProfileAppliedView({ activeTab }: ProfileAppliedViewProps) {
                     employerViewedCv={employerViewedCv}
                     employerCvViewCount={employerCvViewCount}
                     isMobile={isMobile}
+                    status={status}
+                    jobId={jobId}
+                    updatedAt={item.updated_at}
                   />
                 </div>
               );
@@ -327,6 +344,9 @@ function JobRow({
   employerViewedCv,
   employerCvViewCount,
   isMobile,
+  status,
+  jobId,
+  updatedAt,
 }: {
   title: string;
   company: string;
@@ -336,6 +356,9 @@ function JobRow({
   employerViewedCv: boolean;
   employerCvViewCount?: number;
   isMobile: boolean;
+  status?: string;
+  jobId: string;
+  updatedAt?: string | null;
 }) {
   const cvLabel =
     employerViewedCv
@@ -366,9 +389,12 @@ function JobRow({
 
           <div className="mt-5 flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="rounded-[10px] bg-breneo-blue/10 px-3 py-1.5 text-[13px] font-medium text-breneo-blue">
+              {applicationStatusLabel(status)}
+            </span>
             {when ? (
               <span className="rounded-[10px] bg-gray-100 px-3 py-1.5 text-[13px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                Applied: {when}
+              {status === "saved" ? "Saved" : "Applied"}: {when}
               </span>
             ) : null}
             <span className={cn(
@@ -380,6 +406,13 @@ function JobRow({
               {cvLabel}
             </span>
             </div>
+          </div>
+          <div className="mt-3">
+            <ApplicationStatusSelect
+              jobId={jobId}
+              status={status}
+              updatedAt={updatedAt}
+            />
           </div>
         </>
       ) : (
@@ -412,9 +445,12 @@ function JobRow({
             </div>
           </div>
           <div className="flex-shrink-0 py-4 pr-6 flex flex-col items-end justify-center gap-2">
+            <span className="rounded-[10px] bg-breneo-blue/10 px-3 py-1.5 text-[13px] font-medium text-breneo-blue">
+              {applicationStatusLabel(status)}
+            </span>
             {when ? (
               <span className="rounded-[10px] bg-gray-100 px-3 py-1.5 text-[13px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                Applied: {when}
+                {status === "saved" ? "Saved" : "Applied"}: {when}
               </span>
             ) : null}
             <span className={cn(
@@ -425,6 +461,11 @@ function JobRow({
             )}>
               {cvLabel}
             </span>
+            <ApplicationStatusSelect
+              jobId={jobId}
+              status={status}
+              updatedAt={updatedAt}
+            />
           </div>
         </div>
       )}

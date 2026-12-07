@@ -4,10 +4,11 @@ import type { DragEvent, MouseEvent, TouchEvent } from "react";
 const LONG_PRESS_DELAY_MS = 400;
 const MOVE_CANCEL_THRESHOLD_PX = 10;
 
-interface DragPosition {
+interface GrabOffset {
+  x: number;
+  y: number;
   left: number;
   top: number;
-  width: number;
 }
 
 interface DropPosition {
@@ -42,15 +43,16 @@ export function useLongPressDrag(
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [nativeDraggingId, setNativeDraggingId] = useState<string | null>(null);
   const [dropPosition, setDropPosition] = useState<DropPosition | null>(null);
-  const [dragPosition, setDragPosition] = useState<DragPosition | null>(null);
+  const [draggedHeight, setDraggedHeight] = useState<number | null>(null);
   const nativePreviewRef = useRef<HTMLElement | null>(null);
+  const touchPreviewRef = useRef<HTMLElement | null>(null);
   const nativeDraggingIdRef = useRef<string | null>(null);
   const draggingIdRef = useRef<string | null>(null);
   const dropPositionRef = useRef<DropPosition | null>(null);
   const startPointRef = useRef<{ x: number; y: number } | null>(null);
-  const grabOffsetRef = useRef<{ x: number; y: number; width: number } | null>(
-    null,
-  );
+  const grabOffsetRef = useRef<GrabOffset | null>(null);
+  const latestTouchRef = useRef<{ x: number; y: number } | null>(null);
+  const touchMoveFrameRef = useRef<number | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clickResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressClickRef = useRef(false);
@@ -65,6 +67,13 @@ export function useLongPressDrag(
   }, []);
 
   const updateDropPosition = useCallback((position: DropPosition | null) => {
+    const previous = dropPositionRef.current;
+    if (
+      previous?.columnId === position?.columnId &&
+      previous?.beforeId === position?.beforeId
+    ) {
+      return;
+    }
     dropPositionRef.current = position;
     setDropPosition(position);
   }, []);
@@ -96,10 +105,12 @@ export function useLongPressDrag(
 
       const touch = event.touches[0];
       const bounds = event.currentTarget.getBoundingClientRect();
+      const draggedElement = event.currentTarget;
       const initialPosition = {
         left: bounds.left,
         top: bounds.top,
         width: bounds.width,
+        height: bounds.height,
       };
       const sourceColumn = event.currentTarget
         .closest<HTMLElement>("[data-management-column]")
@@ -108,13 +119,31 @@ export function useLongPressDrag(
       grabOffsetRef.current = {
         x: touch.clientX - bounds.left,
         y: touch.clientY - bounds.top,
-        width: bounds.width,
+        left: bounds.left,
+        top: bounds.top,
       };
       clearLongPressTimer();
       longPressTimerRef.current = setTimeout(() => {
         draggingIdRef.current = itemId;
         setDraggingId(itemId);
-        setDragPosition(initialPosition);
+        setDraggedHeight(initialPosition.height);
+        const preview = draggedElement.cloneNode(true) as HTMLElement;
+        Object.assign(preview.style, {
+          position: "fixed",
+          left: `${initialPosition.left}px`,
+          top: `${initialPosition.top}px`,
+          width: `${initialPosition.width}px`,
+          margin: "0",
+          zIndex: "1000",
+          pointerEvents: "none",
+          willChange: "transform",
+          transform: "scale(1.015)",
+          transformOrigin: `${grabOffsetRef.current?.x ?? 0}px ${grabOffsetRef.current?.y ?? 0}px`,
+          boxShadow: "0 8px 20px rgba(15, 23, 42, 0.18)",
+        });
+        preview.setAttribute("aria-hidden", "true");
+        document.body.appendChild(preview);
+        touchPreviewRef.current = preview;
         const column = document
           .elementFromPoint(touch.clientX, touch.clientY)
           ?.closest<HTMLElement>("[data-management-column]");
@@ -176,16 +205,16 @@ export function useLongPressDrag(
         width: `${bounds.width}px`,
         margin: "0",
         opacity: "0.98",
-        transform: "scale(1.04) rotate(-1.5deg)",
+        transform: "scale(1.015)",
         transformOrigin: `${offsetX}px ${offsetY}px`,
-        boxShadow: "0 20px 48px rgba(15, 23, 42, 0.3)",
-        outline: "1px solid rgba(59, 130, 246, 0.35)",
+        boxShadow: "0 8px 20px rgba(15, 23, 42, 0.18)",
         pointerEvents: "none",
       });
       preview.setAttribute("aria-hidden", "true");
       document.body.appendChild(preview);
       nativePreviewRef.current = preview;
       nativeDraggingIdRef.current = itemId;
+      setDraggedHeight(bounds.height);
 
       dataTransfer.effectAllowed = "move";
       dataTransfer.setData("text/plain", itemId);
@@ -211,6 +240,7 @@ export function useLongPressDrag(
     nativePreviewRef.current = null;
     nativeDraggingIdRef.current = null;
     setNativeDraggingId(null);
+    setDraggedHeight(null);
     updateDropPosition(null);
   }, [updateDropPosition]);
 
@@ -221,19 +251,27 @@ export function useLongPressDrag(
       if (event.touches.length !== 1) return;
       event.preventDefault();
       const touch = event.touches[0];
-      const grabOffset = grabOffsetRef.current;
-      if (grabOffset) {
-        setDragPosition({
-          left: touch.clientX - grabOffset.x,
-          top: touch.clientY - grabOffset.y,
-          width: grabOffset.width,
+      latestTouchRef.current = { x: touch.clientX, y: touch.clientY };
+      if (touchMoveFrameRef.current === null) {
+        touchMoveFrameRef.current = requestAnimationFrame(() => {
+          touchMoveFrameRef.current = null;
+          const point = latestTouchRef.current;
+          const grabOffset = grabOffsetRef.current;
+          const preview = touchPreviewRef.current;
+          if (!point || !grabOffset) return;
+          if (preview) {
+            const left = point.x - grabOffset.x;
+            const top = point.y - grabOffset.y;
+            preview.style.transform =
+              `translate3d(${left - grabOffset.left}px, ${top - grabOffset.top}px, 0) scale(1.015)`;
+          }
+          updateTouchDropPosition(
+            point.x,
+            point.y,
+            draggingIdRef.current ?? "",
+          );
         });
       }
-      updateTouchDropPosition(
-        touch.clientX,
-        touch.clientY,
-        draggingIdRef.current ?? "",
-      );
     };
 
     const finishDrag = (shouldDrop: boolean) => {
@@ -252,8 +290,15 @@ export function useLongPressDrag(
       startPointRef.current = null;
       grabOffsetRef.current = null;
       setDraggingId(null);
+      setDraggedHeight(null);
       setDropPosition(null);
-      setDragPosition(null);
+      latestTouchRef.current = null;
+      if (touchMoveFrameRef.current !== null) {
+        cancelAnimationFrame(touchMoveFrameRef.current);
+        touchMoveFrameRef.current = null;
+      }
+      touchPreviewRef.current?.remove();
+      touchPreviewRef.current = null;
     };
 
     const handleTouchEnd = () => finishDrag(true);
@@ -274,6 +319,10 @@ export function useLongPressDrag(
       clearLongPressTimer();
       if (clickResetTimerRef.current) clearTimeout(clickResetTimerRef.current);
       nativePreviewRef.current?.remove();
+      touchPreviewRef.current?.remove();
+      if (touchMoveFrameRef.current !== null) {
+        cancelAnimationFrame(touchMoveFrameRef.current);
+      }
     },
     [clearLongPressTimer],
   );
@@ -282,7 +331,7 @@ export function useLongPressDrag(
     draggingId,
     nativeDraggingId,
     dropPosition,
-    dragPosition,
+    draggedHeight,
     onTouchStart,
     onTouchMove,
     onTouchEnd,
