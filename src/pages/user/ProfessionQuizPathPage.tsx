@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lottie } from "lottie-react";
 import { AlertCircle, ChevronLeft, ChevronRight, X } from "@/components/icons";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { BreneoLogo } from "@/components/common/BreneoLogo";
 import { AtomsPathMap } from "@/components/atoms/AtomsPathMap";
 import { ContentRenderer } from "@/components/atoms/ContentRenderer";
 import { FloatingAtomTopicCard } from "@/components/atoms/FloatingAtomTopicCard";
@@ -13,12 +14,12 @@ import {
 } from "@/components/atoms/atomPathState";
 import { PathComplete } from "@/components/atoms/PathComplete";
 import { QuizCard } from "@/components/atoms/QuizCard";
-import { StoryProgressBar } from "@/components/atoms/StoryProgressBar";
 import { atomsApi, type AtomSubmitResult } from "@/api/atoms";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/contexts/LanguageContext";
+import { cn } from "@/lib/utils";
 
 export default function ProfessionQuizPathPage() {
   const { professionId: professionIdParam, atomId: atomIdParam } = useParams();
@@ -162,96 +163,120 @@ export default function ProfessionQuizPathPage() {
     isAtomError;
 
   return (
-    <DashboardLayout showMobileNav={!atomIdParam}>
-      <main
-        className={
-          atomIdParam
-            ? "fixed inset-0 z-[100] min-h-[100dvh] overflow-y-auto bg-[#eef3ff] text-slate-900 dark:bg-[#12141a] dark:text-white"
-            : "relative isolate min-h-[calc(100dvh-6rem)] overflow-x-clip"
-        }
-      >
-        <div
-          className={
-            atomIdParam
-              ? "mx-auto flex min-h-[100dvh] w-full max-w-[1440px] flex-col p-3 sm:p-5 md:p-6"
-              : showFloatingTopicCard
-                ? "relative z-10 mx-auto w-full min-w-0 max-w-7xl space-y-6 px-2 py-5 pb-[calc(11rem+env(safe-area-inset-bottom,0px))] sm:px-6 lg:px-8 md:p-6 md:pb-48 lg:pb-0"
-                : "relative z-10 mx-auto w-full min-w-0 max-w-7xl space-y-6 px-2 py-5 sm:px-6 lg:px-8 md:p-6"
-          }
-        >
-          {isLoading ? (
-            <div className="space-y-4">
-              <Skeleton className="h-10 w-2/3" />
-              <Skeleton className="h-72 w-full rounded-2xl" />
+    <DashboardLayout
+      showSidebar={!atomIdParam}
+      showHeader={!atomIdParam}
+      showMobileNav={!atomIdParam}
+      background={atomIdParam ? "white" : "default"}
+    >
+      {atomIdParam ? (
+        <div className="flex h-full w-full flex-col bg-[#eef3ff] text-slate-900 animate-in fade-in duration-300 dark:bg-[#12141a] dark:text-white">
+          <header className="grid w-full grid-cols-[1fr_auto_1fr] items-center px-6 py-6 md:grid-cols-3 md:px-8 md:py-6">
+            <div className="flex items-center justify-start">
+              <img
+                src="/lovable-uploads/breneo-only-logo.png"
+                alt="Breneo Logo"
+                className="h-7 w-7 object-contain md:hidden"
+              />
+              <BreneoLogo className="hidden h-6 md:block" />
             </div>
-          ) : hasError ? (
-            <Card>
-              <CardContent className="flex items-start gap-3 py-8">
-                <AlertCircle className="mt-0.5 h-5 w-5 text-destructive" />
-                <div>
-                  <h1 className="font-semibold text-foreground">
-                    {t.atoms.errorTitle}
-                  </h1>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {profession
-                      ? t.atoms.loadError
-                      : t.atoms.professionNotFound}
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="mt-4"
-                    onClick={() => {
-                      if (atomIdParam && isAtomError) {
-                        void refetchAtom();
-                      } else if (profession) {
-                        void refetchPath();
-                      } else {
-                        void queryClient.invalidateQueries({
-                          queryKey: ["atoms", "professions"],
-                        });
-                      }
-                    }}
-                  >
-                    {t.atoms.tryAgain}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ) : profession && activeAtom ? (
-            <section className="flex min-h-[calc(100dvh-3rem)] flex-col gap-4 sm:gap-5">
-              <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t.atoms.closeLesson}
-                  onClick={handleCloseLesson}
-                  className="bg-gray-200 p-0 text-gray-700 hover:bg-gray-300 hover:text-gray-900 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-gray-100"
+
+            <div className="flex items-center justify-center">
+              {profession && activeAtom ? (
+                <div
+                  className="w-full max-w-[200px] md:max-w-[600px]"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={totalLessonSteps}
+                  aria-valuenow={Math.min(activeStep + 1, totalLessonSteps)}
+                  aria-label={t.atoms.lessonStepProgress
+                    .replace("{current}", String(activeStep + 1))
+                    .replace("{total}", String(totalLessonSteps))}
                 >
-                  <X className="h-4 w-4" />
-                </Button>
-                <StoryProgressBar
-                  totalSegments={totalLessonSteps}
-                  activeIndex={Math.min(activeStep, totalLessonSteps - 1)}
-                  activeClassName="bg-green-500"
-                  className="mx-auto w-full max-w-2xl"
-                />
-                <div className="flex items-center gap-1">
-                  <span className="hidden whitespace-nowrap text-xs font-medium text-gray-500 dark:text-white/60 sm:inline sm:text-sm">
-                    {t.atoms.lessonStepProgress
-                      .replace("{current}", String(activeStep + 1))
-                      .replace("{total}", String(totalLessonSteps))}
-                  </span>
+                  <div className="flex items-center justify-center gap-1.5 md:gap-2">
+                    {Array.from({ length: totalLessonSteps }).map((_, index) => {
+                      const isCompleted =
+                        index < activeStep ||
+                        (index === totalLessonSteps - 1 &&
+                          !!quizResult?.passed);
+                      const isActive = !isCompleted && index === activeStep;
+                      return (
+                        <div
+                          key={index}
+                          className={cn(
+                            "h-2 min-w-[24px] flex-1 rounded-full transition-all duration-500 md:h-3 md:min-w-[48px]",
+                            isCompleted
+                              ? "bg-green-500 dark:bg-green-600"
+                              : isActive
+                                ? "bg-[#01bfff]"
+                                : "bg-white dark:bg-white/15",
+                          )}
+                        />
+                      );
+                    })}
+                  </div>
                 </div>
-              </header>
-              <section
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="active-atom-title"
-                className="relative flex min-h-[calc(100dvh-7rem)] flex-1 flex-col px-6 py-6 pb-40 sm:px-8 sm:py-8 sm:pb-40 md:px-8 md:py-10 md:pb-24"
+              ) : null}
+            </div>
+
+            <div className="flex items-center justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={handleCloseLesson}
+                aria-label={t.atoms.closeLesson}
+                title={t.atoms.closeLesson}
+                className="rounded-full bg-gray-200 text-gray-500 transition-colors hover:bg-gray-300 hover:text-gray-700 dark:bg-border/50 dark:text-gray-400 dark:hover:bg-border/70 dark:hover:text-gray-200"
               >
-                {isQuizStep ? (
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </header>
+
+          <div className="w-full flex-1 overflow-y-auto px-5 pb-36 pt-6">
+            <div className="mx-auto flex h-full min-h-full w-full max-w-xl flex-col justify-start">
+              {isLoading ? (
+                <div className="space-y-4">
+                  <Skeleton className="h-10 w-2/3" />
+                  <Skeleton className="h-72 w-full rounded-2xl" />
+                </div>
+              ) : hasError ? (
+                <Card>
+                  <CardContent className="flex items-start gap-3 py-8">
+                    <AlertCircle className="mt-0.5 h-5 w-5 text-destructive" />
+                    <div>
+                      <h1 className="font-semibold text-foreground">
+                        {t.atoms.errorTitle}
+                      </h1>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {profession
+                          ? t.atoms.loadError
+                          : t.atoms.professionNotFound}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-4"
+                        onClick={() => {
+                          if (isAtomError) {
+                            void refetchAtom();
+                          } else if (profession) {
+                            void refetchPath();
+                          } else {
+                            void queryClient.invalidateQueries({
+                              queryKey: ["atoms", "professions"],
+                            });
+                          }
+                        }}
+                      >
+                        {t.atoms.tryAgain}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : profession && activeAtom ? (
+                isQuizStep ? (
                   <div className="flex flex-1 flex-col justify-start pt-4">
                     <h1 id="active-atom-title" className="sr-only">
                       {activeAtom.title}
@@ -287,7 +312,7 @@ export default function ProfessionQuizPathPage() {
                         className="text-foreground"
                       />
                     </div>
-                    <div className="fixed inset-x-0 bottom-0 z-[120] border-t border-slate-200/80 bg-[#eef3ff] dark:border-white/10 dark:bg-[#12141a]">
+                    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-[#eef3ff] dark:border-white/10 dark:bg-[#12141a]">
                       <div className="mx-auto flex w-full max-w-xl items-center gap-3 px-8 pt-10 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:px-5 md:py-4 md:pb-4">
                         <Button
                           type="button"
@@ -315,9 +340,57 @@ export default function ProfessionQuizPathPage() {
                       </div>
                     </div>
                   </div>
-                )}
-              </section>
-            </section>
+                )
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : (
+      <main className="relative isolate min-h-[calc(100dvh-6rem)] overflow-x-clip">
+        <div
+          className={
+            showFloatingTopicCard
+              ? "relative z-10 mx-auto w-full min-w-0 max-w-7xl space-y-6 px-2 py-5 pb-[calc(11rem+env(safe-area-inset-bottom,0px))] sm:px-6 lg:px-8 md:p-6 md:pb-48 lg:pb-0"
+              : "relative z-10 mx-auto w-full min-w-0 max-w-7xl space-y-6 px-2 py-5 sm:px-6 lg:px-8 md:p-6"
+          }
+        >
+          {isLoading ? (
+            <div className="space-y-4">
+              <Skeleton className="h-10 w-2/3" />
+              <Skeleton className="h-72 w-full rounded-2xl" />
+            </div>
+          ) : hasError ? (
+            <Card>
+              <CardContent className="flex items-start gap-3 py-8">
+                <AlertCircle className="mt-0.5 h-5 w-5 text-destructive" />
+                <div>
+                  <h1 className="font-semibold text-foreground">
+                    {t.atoms.errorTitle}
+                  </h1>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {profession
+                      ? t.atoms.loadError
+                      : t.atoms.professionNotFound}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-4"
+                    onClick={() => {
+                      if (profession) {
+                        void refetchPath();
+                      } else {
+                        void queryClient.invalidateQueries({
+                          queryKey: ["atoms", "professions"],
+                        });
+                      }
+                    }}
+                  >
+                    {t.atoms.tryAgain}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           ) : path && profession ? (
             path.atoms.length === 0 ? (
               <NoAtomsCard
@@ -430,6 +503,7 @@ export default function ProfessionQuizPathPage() {
           ) : null}
         </div>
       </main>
+      )}
     </DashboardLayout>
   );
 }

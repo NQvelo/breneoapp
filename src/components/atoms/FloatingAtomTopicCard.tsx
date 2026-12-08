@@ -1,4 +1,5 @@
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import type { AtomPathItem } from "@/api/atoms";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,11 +25,24 @@ export function FloatingAtomTopicCard({
   className,
 }: FloatingAtomTopicCardProps) {
   const titleId = useId();
+  const [isCompactViewport, setIsCompactViewport] = useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(max-width: 1023px)").matches
+      : false,
+  );
 
-  return (
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1023px)");
+    const update = () => setIsCompactViewport(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  const content = (
     <div
       className={cn(
-        "pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center bg-gradient-to-t from-background from-40% via-background/85 to-transparent px-4 pt-14 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:left-[17rem] md:pb-6 lg:sticky lg:inset-auto lg:bottom-0 lg:left-auto lg:mt-auto lg:w-full lg:px-0 lg:pt-14 lg:pb-6",
+        "pointer-events-none fixed inset-x-0 bottom-0 z-30 flex transform-gpu justify-center bg-gradient-to-t from-background from-40% via-background/85 to-transparent px-4 pt-14 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:left-[17rem] md:pb-6 lg:sticky lg:inset-auto lg:bottom-0 lg:left-auto lg:mt-auto lg:w-full lg:transform-none lg:px-0 lg:pt-14 lg:pb-6",
         className,
       )}
     >
@@ -36,16 +50,15 @@ export function FloatingAtomTopicCard({
         role="region"
         aria-label={regionLabel ?? atom.title}
         className={cn(
-          "pointer-events-auto w-full max-w-[340px] rounded-3xl border border-border/80 bg-card/95 backdrop-blur-md",
+          "pointer-events-auto w-full max-w-[340px] rounded-3xl border border-border/80 bg-card lg:bg-card/95 lg:backdrop-blur-md",
           "shadow-[0_14px_38px_-10px_rgba(15,23,42,0.16),0_4px_14px_rgba(0,0,0,0.06)]",
-          "dark:border-white/10 dark:bg-card/95 dark:shadow-[0_18px_46px_-10px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)]",
-          "animate-in fade-in-0 slide-in-from-bottom-3 duration-300 motion-reduce:animate-none",
+          "dark:border-white/10 dark:bg-card dark:lg:bg-card/95 dark:shadow-[0_18px_46px_-10px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)]",
         )}
       >
         <CardContent className="p-4 sm:p-5">
           <div
             key={atom.id}
-            className="flex flex-col items-center gap-3.5 text-center animate-in fade-in-0 slide-in-from-bottom-1 duration-200 motion-reduce:animate-none"
+            className="flex flex-col items-center gap-3.5 text-center animate-in fade-in-0 duration-200 motion-reduce:animate-none"
           >
             <h2
               id={titleId}
@@ -69,4 +82,10 @@ export function FloatingAtomTopicCard({
       </Card>
     </div>
   );
+
+  if (isCompactViewport && typeof document !== "undefined") {
+    return createPortal(content, document.body);
+  }
+
+  return content;
 }

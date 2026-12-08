@@ -15,7 +15,7 @@ function ActionFooter({
   return (
     <div
       className={cn(
-        "fixed inset-x-0 bottom-0 z-[120] border-t border-slate-200/80 bg-[#eef3ff] dark:border-white/10 dark:bg-[#12141a]",
+        "fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-[#eef3ff] dark:border-white/10 dark:bg-[#12141a]",
         className,
       )}
     >
