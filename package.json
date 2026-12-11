@@ -1,6 +1,6 @@
 {
   "name": "breneoapp",
-  "version": "0.3.96",
+  "version": "0.3.97",
   "private": true,
   "type": "module",
   "homepage": "https://dashboard.breneo.ge",
@@ -89,6 +89,7 @@
     "react-syntax-highlighter": "^16.1.1",
     "recharts": "^2.12.7",
     "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "sonner": "^1.5.0",
     "tailwind-merge": "^2.5.2",

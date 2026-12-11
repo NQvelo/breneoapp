@@ -22,6 +22,7 @@ import type {
 } from "@/api/ai/breneoAiApi";
 import type { VoiceCallState } from "@/hooks/useBreneoAiChat";
 import { BreneoAiIllustration } from "./BreneoAiIllustration";
+import { BreneoAiMarkdown } from "./BreneoAiMarkdown";
 
 export type AiPanelView = "chat" | "voice" | "history";
 
@@ -507,19 +508,27 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
                       ) : null}
                       <div
                         className={cn(
-                          "flex max-w-[80%] flex-col gap-1",
+                          "flex max-w-[85%] min-w-0 flex-col gap-1",
                           isUser ? "items-end" : "items-start",
                         )}
                       >
                         <div
                           className={cn(
-                            "w-full whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
+                            "w-full min-w-0 break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
                             isUser
-                              ? "rounded-br-md bg-breneo-blue text-white"
+                              ? "whitespace-pre-wrap rounded-br-md bg-breneo-blue text-white"
                               : "rounded-bl-md bg-[#F2F3F5] text-foreground dark:bg-[#333333]",
                           )}
                         >
-                          {msg.content ? msg.content : <TypingDots />}
+                          {msg.content ? (
+                            isUser ? (
+                              msg.content
+                            ) : (
+                              <BreneoAiMarkdown content={msg.content} />
+                            )
+                          ) : (
+                            <TypingDots />
+                          )}
                         </div>
                         {showListenBtn ? (
                           <button
