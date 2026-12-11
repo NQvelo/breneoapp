@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lottie } from "lottie-react";
@@ -162,190 +163,188 @@ export default function ProfessionQuizPathPage() {
     (!!atomIdParam && !!path && !isAtomPlayable) ||
     isAtomError;
 
-  return (
-    <DashboardLayout
-      showSidebar={!atomIdParam}
-      showHeader={!atomIdParam}
-      showMobileNav={!atomIdParam}
-      background={atomIdParam ? "white" : "default"}
-    >
-      {atomIdParam ? (
-        <div className="flex h-full w-full flex-col bg-[#eef3ff] text-slate-900 animate-in fade-in duration-300 dark:bg-[#12141a] dark:text-white">
-          <header className="grid w-full grid-cols-[1fr_auto_1fr] items-center px-6 py-6 md:grid-cols-3 md:px-8 md:py-6">
-            <div className="flex items-center justify-start">
-              <img
-                src="/lovable-uploads/breneo-only-logo.png"
-                alt="Breneo Logo"
-                className="h-7 w-7 object-contain md:hidden"
-              />
-              <BreneoLogo className="hidden h-6 md:block" />
-            </div>
-
-            <div className="flex items-center justify-center">
-              {profession && activeAtom ? (
-                <div
-                  className="w-full max-w-[200px] md:max-w-[600px]"
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={totalLessonSteps}
-                  aria-valuenow={Math.min(activeStep + 1, totalLessonSteps)}
-                  aria-label={t.atoms.lessonStepProgress
-                    .replace("{current}", String(activeStep + 1))
-                    .replace("{total}", String(totalLessonSteps))}
-                >
-                  <div className="flex items-center justify-center gap-1.5 md:gap-2">
-                    {Array.from({ length: totalLessonSteps }).map((_, index) => {
-                      const isCompleted =
-                        index < activeStep ||
-                        (index === totalLessonSteps - 1 &&
-                          !!quizResult?.passed);
-                      const isActive = !isCompleted && index === activeStep;
-                      return (
-                        <div
-                          key={index}
-                          className={cn(
-                            "h-2 min-w-[24px] flex-1 rounded-full transition-all duration-500 md:h-3 md:min-w-[48px]",
-                            isCompleted
-                              ? "bg-green-500 dark:bg-green-600"
-                              : isActive
-                                ? "bg-[#01bfff]"
-                                : "bg-white dark:bg-white/15",
-                          )}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="flex items-center justify-end">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={handleCloseLesson}
-                aria-label={t.atoms.closeLesson}
-                title={t.atoms.closeLesson}
-                className="rounded-full bg-gray-200 text-gray-500 transition-colors hover:bg-gray-300 hover:text-gray-700 dark:bg-border/50 dark:text-gray-400 dark:hover:bg-border/70 dark:hover:text-gray-200"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          </header>
-
-          <div className="w-full flex-1 overflow-y-auto px-5 pb-36 pt-6">
-            <div className="mx-auto flex h-full min-h-full w-full max-w-xl flex-col justify-start">
-              {isLoading ? (
-                <div className="space-y-4">
-                  <Skeleton className="h-10 w-2/3" />
-                  <Skeleton className="h-72 w-full rounded-2xl" />
-                </div>
-              ) : hasError ? (
-                <Card>
-                  <CardContent className="flex items-start gap-3 py-8">
-                    <AlertCircle className="mt-0.5 h-5 w-5 text-destructive" />
-                    <div>
-                      <h1 className="font-semibold text-foreground">
-                        {t.atoms.errorTitle}
-                      </h1>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {profession
-                          ? t.atoms.loadError
-                          : t.atoms.professionNotFound}
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="mt-4"
-                        onClick={() => {
-                          if (isAtomError) {
-                            void refetchAtom();
-                          } else if (profession) {
-                            void refetchPath();
-                          } else {
-                            void queryClient.invalidateQueries({
-                              queryKey: ["atoms", "professions"],
-                            });
-                          }
-                        }}
-                      >
-                        {t.atoms.tryAgain}
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ) : profession && activeAtom ? (
-                isQuizStep ? (
-                  <div className="flex flex-1 flex-col justify-start pt-4">
-                    <h1 id="active-atom-title" className="sr-only">
-                      {activeAtom.title}
-                    </h1>
-                    <QuizCard
-                      key={activeAtom.id}
-                      lessonLayout
-                      question={activeAtom.title}
-                      options={[
-                        activeAtom.quiz.options[0] ?? "",
-                        activeAtom.quiz.options[1] ?? "",
-                        activeAtom.quiz.options[2] ?? "",
-                      ]}
-                      result={quizResult}
-                      onRetry={() => setQuizResult(null)}
-                      onContinue={handleCloseLesson}
-                      onSubmit={handleSubmitQuiz}
-                      onComplete={(result) => void handleQuizComplete(result)}
-                      className="mx-auto w-full max-w-[500px]"
-                    />
-                  </div>
-                ) : (
-                  <div className="flex min-h-0 flex-1 flex-col">
-                    <div className="mx-auto flex w-full max-w-[500px] flex-1 flex-col items-start justify-start py-6 text-left">
-                      <h1
-                        id="active-atom-title"
-                        className="mb-6 text-xl font-semibold text-gray-900 dark:text-white sm:text-2xl"
-                      >
-                        {activeAtom.title}
-                      </h1>
-                      <ContentRenderer
-                        card={sortedContentCards[activeStep]}
-                        className="text-foreground"
-                      />
-                    </div>
-                    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-[#eef3ff] dark:border-white/10 dark:bg-[#12141a]">
-                      <div className="mx-auto flex w-full max-w-xl items-center gap-3 px-8 pt-10 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:px-5 md:py-4 md:pb-4">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon-lg"
-                          disabled={activeStep === 0}
-                          onClick={handlePreviousStep}
-                          aria-label={t.atoms.previousStep}
-                          className="border-gray-300 bg-gray-50 text-gray-900 hover:bg-gray-100 hover:text-gray-900 dark:border-white/20 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 dark:hover:text-white"
-                        >
-                          <ChevronLeft className="h-5 w-5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="default"
-                          fullWidth
-                          onClick={handleNextStep}
-                          className="min-w-0 flex-1 px-2 md:px-6"
-                        >
-                          {activeStep === sortedContentCards.length - 1
-                            ? t.atoms.startQuiz
-                            : t.atoms.continueStep}
-                          <ChevronRight className="ml-1 h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                )
-              ) : null}
-            </div>
-          </div>
+  const lessonView = atomIdParam ? (
+    <div className="fixed inset-0 z-[45] flex h-[100dvh] w-full flex-col bg-[#eef3ff] text-slate-900 animate-in fade-in duration-300 dark:bg-[#12141a] dark:text-white">
+      <header className="grid w-full grid-cols-[1fr_auto_1fr] items-center px-6 py-6 md:grid-cols-3 md:px-8 md:py-6">
+        <div className="flex items-center justify-start">
+          <img
+            src="/lovable-uploads/breneo-only-logo.png"
+            alt="Breneo Logo"
+            className="h-7 w-7 object-contain md:hidden"
+          />
+          <BreneoLogo className="hidden h-6 md:block" />
         </div>
-      ) : (
+
+        <div className="flex items-center justify-center">
+          {profession && activeAtom ? (
+            <div
+              className="w-full max-w-[200px] md:max-w-[600px]"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={totalLessonSteps}
+              aria-valuenow={Math.min(activeStep + 1, totalLessonSteps)}
+              aria-label={t.atoms.lessonStepProgress
+                .replace("{current}", String(activeStep + 1))
+                .replace("{total}", String(totalLessonSteps))}
+            >
+              <div className="flex items-center justify-center gap-1.5 md:gap-2">
+                {Array.from({ length: totalLessonSteps }).map((_, index) => {
+                  const isCompleted =
+                    index < activeStep ||
+                    (index === totalLessonSteps - 1 && !!quizResult?.passed);
+                  const isActive = !isCompleted && index === activeStep;
+                  return (
+                    <div
+                      key={index}
+                      className={cn(
+                        "h-2 min-w-[24px] flex-1 rounded-full transition-all duration-500 md:h-3 md:min-w-[48px]",
+                        isCompleted
+                          ? "bg-green-500 dark:bg-green-600"
+                          : isActive
+                            ? "bg-[#01bfff]"
+                            : "bg-white dark:bg-white/15",
+                      )}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="flex items-center justify-end">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={handleCloseLesson}
+            aria-label={t.atoms.closeLesson}
+            title={t.atoms.closeLesson}
+            className="rounded-full bg-gray-200 text-gray-500 transition-colors hover:bg-gray-300 hover:text-gray-700 dark:bg-border/50 dark:text-gray-400 dark:hover:bg-border/70 dark:hover:text-gray-200"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      </header>
+
+      <div className="w-full flex-1 overflow-y-auto px-5 pb-36 pt-6">
+        <div className="mx-auto flex h-full min-h-full w-full max-w-xl flex-col justify-start">
+          {isLoading ? (
+            <div className="space-y-4">
+              <Skeleton className="h-10 w-2/3" />
+              <Skeleton className="h-72 w-full rounded-2xl" />
+            </div>
+          ) : hasError ? (
+            <Card>
+              <CardContent className="flex items-start gap-3 py-8">
+                <AlertCircle className="mt-0.5 h-5 w-5 text-destructive" />
+                <div>
+                  <h1 className="font-semibold text-foreground">
+                    {t.atoms.errorTitle}
+                  </h1>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {profession
+                      ? t.atoms.loadError
+                      : t.atoms.professionNotFound}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-4"
+                    onClick={() => {
+                      if (isAtomError) {
+                        void refetchAtom();
+                      } else if (profession) {
+                        void refetchPath();
+                      } else {
+                        void queryClient.invalidateQueries({
+                          queryKey: ["atoms", "professions"],
+                        });
+                      }
+                    }}
+                  >
+                    {t.atoms.tryAgain}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ) : profession && activeAtom ? (
+            isQuizStep ? (
+              <div className="flex flex-1 flex-col justify-start pt-4">
+                <h1 id="active-atom-title" className="sr-only">
+                  {activeAtom.title}
+                </h1>
+                <QuizCard
+                  key={activeAtom.id}
+                  lessonLayout
+                  question={activeAtom.title}
+                  options={[
+                    activeAtom.quiz.options[0] ?? "",
+                    activeAtom.quiz.options[1] ?? "",
+                    activeAtom.quiz.options[2] ?? "",
+                  ]}
+                  result={quizResult}
+                  onRetry={() => setQuizResult(null)}
+                  onContinue={handleCloseLesson}
+                  onSubmit={handleSubmitQuiz}
+                  onComplete={(result) => void handleQuizComplete(result)}
+                  className="mx-auto w-full max-w-[500px]"
+                />
+              </div>
+            ) : (
+              <div className="flex min-h-0 flex-1 flex-col">
+                <div className="mx-auto flex w-full max-w-[500px] flex-1 flex-col items-start justify-start py-6 text-left">
+                  <h1
+                    id="active-atom-title"
+                    className="mb-6 text-xl font-semibold text-gray-900 dark:text-white sm:text-2xl"
+                  >
+                    {activeAtom.title}
+                  </h1>
+                  <ContentRenderer
+                    card={sortedContentCards[activeStep]}
+                    className="text-foreground"
+                  />
+                </div>
+                <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-[#eef3ff] dark:border-white/10 dark:bg-[#12141a]">
+                  <div className="mx-auto flex w-full max-w-xl items-center gap-3 px-8 pt-10 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:px-5 md:py-4 md:pb-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-lg"
+                      disabled={activeStep === 0}
+                      onClick={handlePreviousStep}
+                      aria-label={t.atoms.previousStep}
+                      className="border-gray-300 bg-gray-50 text-gray-900 hover:bg-gray-100 hover:text-gray-900 dark:border-white/20 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 dark:hover:text-white"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="default"
+                      fullWidth
+                      onClick={handleNextStep}
+                      className="min-w-0 flex-1 px-2 md:px-6"
+                    >
+                      {activeStep === sortedContentCards.length - 1
+                        ? t.atoms.startQuiz
+                        : t.atoms.continueStep}
+                      <ChevronRight className="ml-1 h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )
+          ) : null}
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <DashboardLayout showMobileNav={!atomIdParam}>
+      {lessonView && typeof document !== "undefined"
+        ? createPortal(lessonView, document.body)
+        : null}
       <main className="relative isolate min-h-[calc(100dvh-6rem)] overflow-x-clip">
         <div
           className={
@@ -503,7 +502,6 @@ export default function ProfessionQuizPathPage() {
           ) : null}
         </div>
       </main>
-      )}
     </DashboardLayout>
   );
 }

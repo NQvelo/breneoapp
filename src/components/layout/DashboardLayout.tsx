@@ -15,6 +15,8 @@ import { TokenManager } from "@/api/auth/tokenManager";
 import { AcademyVerifiedCongratsModal } from "@/components/common/AcademyVerifiedCongratsModal";
 import { XpGainedModal } from "@/components/common/XpGainedModal";
 import { SubscriptionModal } from "@/components/subscription/SubscriptionModal";
+import { BreneoAiWidget } from "@/components/ai/BreneoAiWidget";
+import { BreneoAiProvider } from "@/components/ai/BreneoAiContext";
 import { cn } from "@/lib/utils";
 import { useGlobalNotificationAlerts } from "@/hooks/useGlobalNotificationAlerts";
 import { useFcmNotifications } from "@/hooks/useFcmNotifications";
@@ -189,6 +191,7 @@ export function DashboardChrome({
   }, [resolvedContainMainScroll]);
 
   return (
+    <BreneoAiProvider>
     <MobileBottomDockContext.Provider
       value={mobileDockContextValue}
     >
@@ -241,7 +244,9 @@ export function DashboardChrome({
         isOpen={isSubscriptionModalOpen} 
         onClose={() => setIsSubscriptionModalOpen(false)} 
       />
+      {user && (showSidebar || showHeader) ? <BreneoAiWidget /> : null}
     </div>
     </MobileBottomDockContext.Provider>
+    </BreneoAiProvider>
   );
 }

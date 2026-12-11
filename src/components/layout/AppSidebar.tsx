@@ -9,8 +9,6 @@ import {
   Home,
   Settings,
   Bell,
-  Moon,
-  Sun,
   LibraryBig,
   GraduationCap,
   ArrowRight,
@@ -18,6 +16,8 @@ import {
   Sparkles,
   Users,
 } from "@/components/icons";
+import { BreneoAiIllustration } from "@/components/ai/BreneoAiIllustration";
+import { useBreneoAi } from "@/components/ai/BreneoAiContext";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "next-themes";
@@ -89,7 +89,7 @@ export const AppSidebar = React.memo(function AppSidebar({
   // ✅ Get the user object directly from the context
   const { loading, user, academyDisplay, employerDisplay } = useAuth();
   const { subscriptionInfo } = useSubscription();
-  const { theme, setTheme } = useTheme();
+  const { toggleAi } = useBreneoAi();
   const t = useTranslation();
   const [mounted, setMounted] = React.useState(false);
   const readEmployerCache = React.useCallback(() => {
@@ -380,15 +380,17 @@ export const AppSidebar = React.memo(function AppSidebar({
               </Button>
             ) : null}
             <button
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              type="button"
+              onClick={toggleAi}
+              aria-label="Breneo AI"
               className="h-10 w-10 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 
                          bg-black/[0.06] dark:bg-white/[0.03] hover:bg-black/[0.08] dark:hover:bg-white/[0.05] transition-colors rounded-full"
             >
-              {mounted && theme === "dark" ? (
-                <Moon size={18} />
-              ) : (
-                <Sun size={18} />
-              )}
+              <BreneoAiIllustration
+                animated={false}
+                floating={false}
+                className="h-7 w-7 rounded-full bg-transparent object-contain dark:bg-transparent"
+              />
             </button>
             <LocalizedLink
               to={notificationsPath}

@@ -3,7 +3,9 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { LocalizedLink } from "@/components/routing/LocalizedLink";
 import { removeLanguagePrefix } from "@/utils/localeUtils";
-import { Bell, Moon, Sun, Zap, ArrowLeft } from "@/components/icons";
+import { Bell, Zap, ArrowLeft } from "@/components/icons";
+import { BreneoAiIllustration } from "@/components/ai/BreneoAiIllustration";
+import { useBreneoAi } from "@/components/ai/BreneoAiContext";
 import { atomsApi } from "@/api/atoms";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -165,7 +167,7 @@ export function DashboardHeader({
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, academyDisplay } = useAuth();
-  const { theme, setTheme } = useTheme();
+  const { toggleAi } = useBreneoAi();
   const t = useTranslation();
   const [mounted, setMounted] = React.useState(false);
   const currentPath = removeLanguagePrefix(location.pathname);
@@ -341,18 +343,20 @@ export function DashboardHeader({
             </Button>
           ) : null}
           <Button
+            type="button"
             variant="ghost"
             size="icon"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            onClick={toggleAi}
+            aria-label="Breneo AI"
             className="relative h-10 w-10 rounded-full bg-gray-200 dark:bg-border/50 hover:bg-gray-300 dark:hover:bg-border/70
                        text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
           >
-            {mounted && theme === "dark" ? (
-              <Moon className="h-5 w-5" />
-            ) : (
-              <Sun className="h-5 w-5" />
-            )}
-            <span className="sr-only">Toggle theme</span>
+            <BreneoAiIllustration
+              animated={false}
+              floating={false}
+              className="h-7 w-7 rounded-full bg-transparent object-contain dark:bg-transparent"
+            />
+            <span className="sr-only">Breneo AI</span>
           </Button>
           <LocalizedLink to={notificationsPath}>
             <Button

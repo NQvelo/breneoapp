@@ -68,6 +68,7 @@ import { registerEmployerJoinRequestRoutes } from "./employerJoinRequests.mjs";
 import { registerCourseAnalyticsRoutes } from "./courseAnalytics.mjs";
 import { registerEmployerMemberInviteRoutes } from "./employerMemberInvites.mjs";
 import { registerInterviewRoutes } from "./interviewRoutes.mjs";
+import { registerAiChatRoutes } from "./aiChatRoutes.mjs";
 import { registerFcmRoutes } from "./fcmRoutes.mjs";
 import { registerExternalJobApplicationRoutes } from "./externalJobApplications.mjs";
 import {
@@ -3693,6 +3694,11 @@ registerInterviewRoutes(app, {
   aggregatorKey: AGGREGATOR_KEY,
   readRequestBodyIntoBuffer,
   parseUpstreamJson,
+});
+
+registerAiChatRoutes(app, {
+  requireUserAuth,
+  readRequestBodyIntoBuffer,
 });
 
 export { app };

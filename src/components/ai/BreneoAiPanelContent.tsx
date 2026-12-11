@@ -1,0 +1,566 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Clock,
+  Loader2,
+  Mic,
+  Minus,
+  PhoneOff,
+  Plus,
+  Send,
+  Trash2,
+  Volume2,
+  VolumeX,
+  X,
+} from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import type {
+  AiChatMessage,
+  AiConversationSummary,
+} from "@/api/ai/breneoAiApi";
+import type { VoiceCallState } from "@/hooks/useBreneoAiChat";
+import { BreneoAiIllustration } from "./BreneoAiIllustration";
+
+export type AiPanelView = "chat" | "voice" | "history";
+
+interface BreneoAiPanelContentProps {
+  lang: "en" | "ka";
+  view: AiPanelView;
+  onViewChange: (view: AiPanelView) => void;
+  messages: AiChatMessage[];
+  conversations: AiConversationSummary[];
+  activeConversationId: string | null;
+  historyLoading: boolean;
+  sending: boolean;
+  error: string | null;
+  voiceState: VoiceCallState;
+  voiceMuted: boolean;
+  voiceTranscript: string;
+  voiceReply: string;
+  isMobile?: boolean;
+  onToggleMute: () => void;
+  onSendMessage: (text: string) => void;
+  onNewChat: () => void;
+  onSelectConversation: (id: string) => void;
+  onDeleteConversation: (id: string) => void;
+  onStartVoiceRecording: () => void;
+  onStopVoiceRecording: () => void;
+  onEndVoiceCall: () => void;
+  onMinimize?: () => void;
+  onClose: () => void;
+}
+
+const SUGGESTED_PROMPTS = {
+  en: [
+    "Review my career options",
+    "Help me improve my CV",
+    "Prepare me for an interview",
+    "Suggest skills to learn next",
+  ],
+  ka: [
+    "დამეხმარე კარიერის არჩევაში",
+    "როგორ გავაუმჯობესო CV?",
+    "მომამზადე გასაუბრებისთვის",
+    "რა უნარები ვისწავლო შემდეგ?",
+  ],
+};
+
+function TypingDots() {
+  return (
+    <span className="flex h-5 items-center gap-1 px-0.5" aria-hidden="true">
+      {[0, 1, 2].map((dot) => (
+        <span
+          key={dot}
+          className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400"
+          style={{
+            animationDelay: `${dot * 0.15}s`,
+            animationDuration: "0.9s",
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
+  lang,
+  view,
+  onViewChange,
+  messages,
+  conversations,
+  activeConversationId,
+  historyLoading,
+  sending,
+  error,
+  voiceState,
+  voiceMuted,
+  voiceTranscript,
+  voiceReply,
+  isMobile = false,
+  onToggleMute,
+  onSendMessage,
+  onNewChat,
+  onSelectConversation,
+  onDeleteConversation,
+  onStartVoiceRecording,
+  onStopVoiceRecording,
+  onEndVoiceCall,
+  onMinimize,
+  onClose,
+}) => {
+  const [draft, setDraft] = useState("");
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (view === "chat") {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, sending, view]);
+
+  const handleSubmit = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const text = draft.trim();
+    if (!text || sending) return;
+    setDraft("");
+    onSendMessage(text);
+  };
+
+  const prompts = SUGGESTED_PROMPTS[lang];
+  const greetingTitle =
+    lang === "ka" ? "გამარჯობა, მე ვარ Breneo AI" : "Hi, I'm Breneo AI";
+  const greetingSubtitle =
+    lang === "ka"
+      ? "დამისვი კითხვა კარიერის, CV-ის, ვაკანსიების ან გასაუბრების შესახებ."
+      : "Ask me about your career path, CV, job matches, or interview prep.";
+
+  const voiceStatusText =
+    voiceState === "listening"
+      ? lang === "ka"
+        ? "გისმენ… დააჭირე გასაგზავნად"
+        : "Listening… tap mic to send"
+      : voiceState === "thinking"
+        ? lang === "ka"
+          ? "ვფიქრობ…"
+          : "Thinking…"
+        : voiceState === "speaking"
+          ? lang === "ka"
+            ? "გპასუხობ…"
+            : "Speaking…"
+          : lang === "ka"
+            ? "დააჭირე მიკროფონს სასაუბროდ"
+            : "Tap the microphone to start speaking";
+
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-white text-foreground dark:bg-[#242424]">
+      {/* Shared AI Header */}
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {view !== "chat" ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => onViewChange("chat")}
+              aria-label={lang === "ka" ? "უკან" : "Back to chat"}
+              className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          ) : (
+            <BreneoAiIllustration
+              animated={false}
+              className="h-8 w-8 rounded-full border border-border/60"
+            />
+          )}
+          <div className="min-w-0">
+            <h2 className="truncate text-sm font-semibold leading-tight text-foreground">
+              {view === "history"
+                ? lang === "ka"
+                  ? "ისტორია"
+                  : "Conversation history"
+                : view === "voice"
+                  ? lang === "ka"
+                    ? "ხმოვანი ჩატი"
+                    : "Breneo AI Voice"
+                  : "Breneo AI"}
+            </h2>
+            <p className="truncate text-[11px] text-muted-foreground">
+              {lang === "ka" ? "კარიერული ასისტენტი" : "Career & learning assistant"}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() =>
+              onViewChange(view === "history" ? "chat" : "history")
+            }
+            aria-label={
+              lang === "ka" ? "საუბრების ისტორია" : "Conversation history"
+            }
+            title={lang === "ka" ? "ისტორია" : "History"}
+            className={cn(
+              "h-8 w-8 rounded-full text-muted-foreground hover:text-foreground",
+              view === "history" && "bg-muted text-foreground",
+            )}
+          >
+            <Clock className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              onNewChat();
+              onViewChange("chat");
+            }}
+            aria-label={lang === "ka" ? "ახალი ჩატი" : "New conversation"}
+            title={lang === "ka" ? "ახალი ჩატი" : "New chat"}
+            className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+          {onMinimize && !isMobile ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onMinimize}
+              aria-label={lang === "ka" ? "ჩაკეცვა" : "Minimize"}
+              title={lang === "ka" ? "ჩაკეცვა" : "Minimize"}
+              className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
+            >
+              <Minus className="h-4 w-4" />
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            aria-label={lang === "ka" ? "დახურვა" : "Close"}
+            title={lang === "ka" ? "დახურვა" : "Close"}
+            className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      </header>
+
+      {/* Body */}
+      {view === "history" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+          {historyLoading ? (
+            <div className="flex items-center justify-center py-12 text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin" />
+            </div>
+          ) : conversations.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <BreneoAiIllustration className="mb-3 h-16 w-16" />
+              <p className="text-sm font-medium text-foreground">
+                {lang === "ka"
+                  ? "ჯერ საუბრები არ გაქვს"
+                  : "No conversations yet"}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {lang === "ka"
+                  ? "დაიწყე ახალი დიალოგი Breneo AI-სთან."
+                  : "Start a chat with Breneo AI to see it here."}
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {conversations.map((conv) => {
+                const isActive = conv.id === activeConversationId;
+                return (
+                  <div
+                    key={conv.id}
+                    className={cn(
+                      "group flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 transition-colors",
+                      isActive
+                        ? "border-breneo-blue/40 bg-breneo-blue/5"
+                        : "border-border/70 hover:bg-muted/50",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectConversation(conv.id);
+                        onViewChange("chat");
+                      }}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {conv.title || "Conversation"}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {conv.messageCount}{" "}
+                        {lang === "ka" ? "შეტყობინება" : "messages"}
+                      </p>
+                    </button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => onDeleteConversation(conv.id)}
+                      aria-label={lang === "ka" ? "წაშლა" : "Delete"}
+                      className="h-8 w-8 shrink-0 rounded-full text-muted-foreground opacity-70 hover:text-destructive group-hover:opacity-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : view === "voice" ? (
+        /* Voice Chat Mode — stays inside the floating widget on desktop and inside the modal on mobile */
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-between px-6 py-6 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center">
+            <div className="relative flex items-center justify-center">
+              {voiceState === "listening" || voiceState === "speaking" ? (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute h-32 w-32 rounded-full animate-ping opacity-20",
+                    voiceState === "listening"
+                      ? "bg-breneo-blue"
+                      : "bg-breneo-success",
+                  )}
+                />
+              ) : null}
+              <BreneoAiIllustration
+                animated
+                floating
+                className="h-28 w-28"
+                label="Breneo AI"
+              />
+            </div>
+
+            <h3 className="mt-4 text-base font-semibold text-foreground">
+              {greetingTitle}
+            </h3>
+            <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+              {voiceStatusText}
+            </p>
+
+            {voiceTranscript ? (
+              <p className="mt-4 line-clamp-2 max-w-xs rounded-2xl bg-muted/70 px-3 py-1.5 text-xs text-foreground">
+                “{voiceTranscript}”
+              </p>
+            ) : null}
+            {voiceReply && voiceState !== "thinking" ? (
+              <p className="mt-2 line-clamp-3 max-w-xs text-xs leading-relaxed text-muted-foreground">
+                {voiceReply}
+              </p>
+            ) : null}
+            {error ? (
+              <p className="mt-3 text-xs text-rose-600 dark:text-rose-300">
+                {error}
+              </p>
+            ) : null}
+          </div>
+
+          <div
+            className={cn(
+              "flex items-center justify-center gap-4 pt-4",
+              isMobile && "pb-[env(safe-area-inset-bottom)]",
+            )}
+          >
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={onToggleMute}
+              aria-label={voiceMuted ? "Unmute speaker" : "Mute speaker"}
+              className="h-11 w-11 rounded-full border-border"
+            >
+              {voiceMuted ? (
+                <VolumeX className="h-4 w-4" />
+              ) : (
+                <Volume2 className="h-4 w-4" />
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              size="icon"
+              disabled={voiceState === "thinking" || sending}
+              onClick={() => {
+                if (voiceState === "listening") {
+                  onStopVoiceRecording();
+                } else {
+                  onStartVoiceRecording();
+                }
+              }}
+              aria-label={
+                voiceState === "listening"
+                  ? "Stop recording"
+                  : "Start speaking"
+              }
+              className={cn(
+                "h-14 w-14 rounded-full text-white shadow-md transition-transform active:scale-95",
+                voiceState === "listening"
+                  ? "bg-rose-500 hover:bg-rose-600"
+                  : "bg-breneo-blue hover:bg-breneo-blue/90",
+              )}
+            >
+              {voiceState === "thinking" ? (
+                <Loader2 className="h-6 w-6 animate-spin" />
+              ) : (
+                <Mic className="h-6 w-6" />
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              variant="destructive"
+              size="icon"
+              onClick={() => {
+                onEndVoiceCall();
+                onViewChange("chat");
+              }}
+              aria-label={lang === "ka" ? "ზარის დასრულება" : "End voice chat"}
+              className="h-11 w-11 rounded-full"
+            >
+              <PhoneOff className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      ) : (
+        /* Text Chat View */
+        <>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            {messages.length === 0 ? (
+              <div className="flex min-h-full flex-col items-center justify-center py-4 text-center">
+                <BreneoAiIllustration
+                  animated
+                  floating
+                  className="h-24 w-24"
+                  label="Breneo AI"
+                />
+                <h3 className="mt-3 text-base font-semibold text-foreground">
+                  {greetingTitle}
+                </h3>
+                <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
+                  {greetingSubtitle}
+                </p>
+
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  {prompts.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => onSendMessage(prompt)}
+                      className="rounded-full border border-border bg-muted/40 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-breneo-blue/50 hover:bg-breneo-blue/10"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {messages.map((msg) => {
+                  const isUser = msg.role === "user";
+                  return (
+                    <div
+                      key={msg.id}
+                      className={cn(
+                        "flex items-end gap-2",
+                        isUser ? "justify-end" : "justify-start",
+                      )}
+                    >
+                      {!isUser ? (
+                        <BreneoAiIllustration
+                          animated={false}
+                          className="h-7 w-7 rounded-full border border-border/50"
+                        />
+                      ) : null}
+                      <div
+                        className={cn(
+                          "max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
+                          isUser
+                            ? "rounded-br-md bg-breneo-blue text-white"
+                            : "rounded-bl-md bg-[#F2F3F5] text-foreground dark:bg-[#333333]",
+                        )}
+                      >
+                        {msg.content ? msg.content : <TypingDots />}
+                      </div>
+                    </div>
+                  );
+                })}
+                {error ? (
+                  <p className="pl-9 text-xs text-rose-600 dark:text-rose-300">
+                    {error}
+                  </p>
+                ) : null}
+                <div ref={bottomRef} />
+              </div>
+            )}
+          </div>
+
+          {/* Fixed Bottom Composer */}
+          <form
+            onSubmit={handleSubmit}
+            className={cn(
+              "shrink-0 border-t border-border bg-white px-3 pt-2.5 dark:bg-[#242424]",
+              isMobile
+                ? "pb-[max(0.875rem,env(safe-area-inset-bottom))]"
+                : "pb-3",
+            )}
+          >
+            <div className="flex items-end gap-2 rounded-2xl border border-border bg-muted/40 p-1.5 dark:bg-[#2b2b2b]">
+              <Textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSubmit();
+                  }
+                }}
+                placeholder={
+                  lang === "ka" ? "მიწერე Breneo AI-ს…" : "Message Breneo AI…"
+                }
+                disabled={sending}
+                rows={1}
+                className="min-h-[40px] max-h-28 flex-1 resize-none border-0 bg-transparent px-2.5 py-2 text-base shadow-none focus-visible:ring-0 md:text-sm"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => onViewChange("voice")}
+                aria-label={lang === "ka" ? "ხმოვანი რეჟიმი" : "Voice mode"}
+                title={lang === "ka" ? "ხმოვანი რეჟიმი" : "Voice chat"}
+                className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <Mic className="h-4 w-4" />
+              </Button>
+              <Button
+                type="submit"
+                size="icon"
+                disabled={!draft.trim() || sending}
+                aria-label={lang === "ka" ? "გაგზავნა" : "Send"}
+                className="h-9 w-9 shrink-0 rounded-full bg-breneo-blue text-white hover:bg-breneo-blue/90 disabled:opacity-40"
+              >
+                {sending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+          </form>
+        </>
+      )}
+    </div>
+  );
+};

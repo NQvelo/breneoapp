@@ -68,6 +68,11 @@ export default defineConfig(({ mode }) => ({
               target: employerProxyTarget,
               changeOrigin: true,
             },
+            // Breneo AI Assistant BFF: conversations, streaming chat, voice transcription.
+            "/api/ai": {
+              target: employerProxyTarget,
+              changeOrigin: true,
+            },
             "/api/job-details": {
               target: "https://breneo-job-aggregator.up.railway.app/",
               changeOrigin: true,

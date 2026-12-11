@@ -206,6 +206,7 @@ const custom = (name: string, children: ReactNode) => {
 };
 
 export const Check = custom("Check", <path d="M5 12.75l4.25 4.25L19 7.25" />);
+export const Minus = custom("Minus", <path d="M5 12h14" />);
 export const X = custom("X", <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />);
 export const Circle = custom("Circle", <circle cx="12" cy="12" r="9" />);
 export const Dot = custom(
