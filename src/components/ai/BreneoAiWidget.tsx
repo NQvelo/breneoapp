@@ -13,6 +13,31 @@ export const BreneoAiWidget: React.FC = () => {
   const isMobile = useMobile();
   const { isOpen, openAi, closeAi } = useBreneoAi();
   const [view, setView] = useState<AiPanelView>("chat");
+  const [mobileViewportHeight, setMobileViewportHeight] = useState<
+    number | null
+  >(null);
+
+  useEffect(() => {
+    if (!isMobile || !isOpen || typeof window === "undefined") {
+      setMobileViewportHeight(null);
+      return;
+    }
+
+    const vv = window.visualViewport;
+    if (!vv) return;
+
+    const syncViewport = () => {
+      setMobileViewportHeight(Math.round(vv.height));
+    };
+
+    syncViewport();
+    vv.addEventListener("resize", syncViewport);
+    vv.addEventListener("scroll", syncViewport);
+    return () => {
+      vv.removeEventListener("resize", syncViewport);
+      vv.removeEventListener("scroll", syncViewport);
+    };
+  }, [isMobile, isOpen]);
 
   const {
     lang,
@@ -23,6 +48,7 @@ export const BreneoAiWidget: React.FC = () => {
     sending,
     error,
     voiceState,
+    voiceLevel,
     voiceMuted,
     voiceTranscript,
     voiceReply,
@@ -69,6 +95,7 @@ export const BreneoAiWidget: React.FC = () => {
       sending={sending}
       error={error}
       voiceState={voiceState}
+      voiceLevel={voiceLevel}
       voiceMuted={voiceMuted}
       voiceTranscript={voiceTranscript}
       voiceReply={voiceReply}
@@ -107,12 +134,26 @@ export const BreneoAiWidget: React.FC = () => {
       {isMobile ? (
         <Drawer
           open={isOpen}
+          repositionInputs={false}
           onOpenChange={(open) => {
             if (!open) handleClose();
             else openAi();
           }}
         >
-          <DrawerContent className="flex h-[92dvh] max-h-[92dvh] flex-col overflow-hidden !rounded-t-[36px] !rounded-b-none border-t border-l border-r border-border !bg-white dark:!bg-[#242424]">
+          <DrawerContent
+            style={
+              mobileViewportHeight
+                ? {
+                    height: `${Math.min(
+                      Math.round(mobileViewportHeight * 0.92),
+                      mobileViewportHeight - 12,
+                    )}px`,
+                    maxHeight: `${mobileViewportHeight - 12}px`,
+                  }
+                : undefined
+            }
+            className="!mt-0 flex h-[90dvh] max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] flex-col overflow-hidden !rounded-t-[36px] !rounded-b-none border-t border-l border-r border-border !bg-white dark:!bg-[#242424]"
+          >
             {panelContent}
           </DrawerContent>
         </Drawer>

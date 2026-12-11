@@ -236,6 +236,10 @@ export const MoreVertical = custom(
     <circle cx="12" cy="19" r="1" />
   </>,
 );
+export const ArrowUp = custom(
+  "ArrowUp",
+  <path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" />,
+);
 export const ArrowUpRight = custom(
   "ArrowUpRight",
   <path d="M7 17L17 7M8.5 7H17v8.5" />,

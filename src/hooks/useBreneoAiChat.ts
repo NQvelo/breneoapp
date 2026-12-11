@@ -36,6 +36,7 @@ export function useBreneoAiChat() {
 
   // Voice state (kept inside the same conversation)
   const [voiceState, setVoiceState] = useState<VoiceCallState>("idle");
+  const [voiceLevel, setVoiceLevel] = useState<number>(0);
   const [voiceMuted, setVoiceMuted] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState<string>("");
   const [voiceReply, setVoiceReply] = useState<string>("");
@@ -43,6 +44,8 @@ export function useBreneoAiChat() {
   const abortRef = useRef<AbortController | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const meterRafRef = useRef<number | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
   const stopSpeech = useCallback(() => {
@@ -51,7 +54,20 @@ export function useBreneoAiChat() {
     }
   }, []);
 
+  const stopAudioMeter = useCallback(() => {
+    if (meterRafRef.current !== null) {
+      cancelAnimationFrame(meterRafRef.current);
+      meterRafRef.current = null;
+    }
+    if (audioContextRef.current) {
+      void audioContextRef.current.close().catch(() => {});
+      audioContextRef.current = null;
+    }
+    setVoiceLevel(0);
+  }, []);
+
   const stopMedia = useCallback(() => {
+    stopAudioMeter();
     const recorder = mediaRecorderRef.current;
     if (recorder && recorder.state !== "inactive") {
       try {
@@ -65,7 +81,7 @@ export function useBreneoAiChat() {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
-  }, []);
+  }, [stopAudioMeter]);
 
   useEffect(() => {
     return () => {
@@ -249,6 +265,38 @@ export function useBreneoAiChat() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
+
+      // Live microphone volume meter for voice gradient sync
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext })
+            .webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          audioContextRef.current = ctx;
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          const tick = () => {
+            analyser.getByteFrequencyData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i += 1) {
+              sum += data[i];
+            }
+            const avg = sum / data.length / 255;
+            const normalized = Math.min(1, Math.max(0, avg * 2.4));
+            setVoiceLevel((prev) => prev * 0.55 + normalized * 0.45);
+            meterRafRef.current = requestAnimationFrame(tick);
+          };
+          meterRafRef.current = requestAnimationFrame(tick);
+        }
+      } catch {
+        // Ignore Web Audio meter errors; recording still works
+      }
+
       chunksRef.current = [];
       const mimeType = recordingMimeType();
       const recorder = mimeType
@@ -262,6 +310,7 @@ export function useBreneoAiChat() {
       };
 
       recorder.onstop = async () => {
+        stopAudioMeter();
         const blob = new Blob(chunksRef.current, {
           type: mimeType || "audio/webm",
         });
@@ -333,6 +382,7 @@ export function useBreneoAiChat() {
     sending,
     error,
     voiceState,
+    voiceLevel,
     voiceMuted,
     voiceTranscript,
     voiceReply,

@@ -1,16 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ArrowUp,
   Clock,
   Loader2,
   Mic,
   Minus,
-  PhoneOff,
   Plus,
-  Send,
   Trash2,
-  Volume2,
-  VolumeX,
   X,
 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -36,6 +33,7 @@ interface BreneoAiPanelContentProps {
   sending: boolean;
   error: string | null;
   voiceState: VoiceCallState;
+  voiceLevel: number;
   voiceMuted: boolean;
   voiceTranscript: string;
   voiceReply: string;
@@ -95,6 +93,7 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
   sending,
   error,
   voiceState,
+  voiceLevel,
   voiceMuted,
   voiceTranscript,
   voiceReply,
@@ -321,8 +320,27 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
         </div>
       ) : view === "voice" ? (
         /* Voice Chat Mode — stays inside the floating widget on desktop and inside the modal on mobile */
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-between px-6 py-6 text-center">
-          <div className="flex flex-1 flex-col items-center justify-center">
+        <div className="relative flex min-h-0 flex-1 flex-col items-center justify-between overflow-hidden px-6 py-6 text-center">
+          {/* Bottom two-color gradient synced to voice volume */}
+          <div
+            aria-hidden="true"
+            style={{
+              transform: `scaleY(${(0.55 + voiceLevel * 1.15).toFixed(3)})`,
+              opacity:
+                voiceState === "listening"
+                  ? 0.45 + voiceLevel * 0.55
+                  : voiceState === "speaking"
+                    ? 0.72
+                    : 0.3,
+              WebkitMaskImage:
+                "linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.65) 45%, transparent 100%)",
+              maskImage:
+                "linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.65) 45%, transparent 100%)",
+            }}
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-44 origin-bottom bg-gradient-to-r from-[#19B5FE]/65 via-[#19B5FE]/40 to-[#7C3AED]/65 transition-[transform,opacity] duration-75 ease-out dark:from-[#5AC9F8]/55 dark:via-[#19B5FE]/35 dark:to-[#8B5CF6]/55"
+          />
+
+          <div className="relative z-10 flex flex-1 flex-col items-center justify-center">
             <div className="relative flex items-center justify-center">
               {voiceState === "listening" || voiceState === "speaking" ? (
                 <span
@@ -369,25 +387,10 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
 
           <div
             className={cn(
-              "flex items-center justify-center gap-4 pt-4",
-              isMobile && "pb-[env(safe-area-inset-bottom)]",
+              "relative z-10 flex items-center justify-center gap-5 pt-4",
+              isMobile && "pb-[calc(2rem+env(safe-area-inset-bottom))]",
             )}
           >
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={onToggleMute}
-              aria-label={voiceMuted ? "Unmute speaker" : "Mute speaker"}
-              className="h-11 w-11 rounded-full border-border"
-            >
-              {voiceMuted ? (
-                <VolumeX className="h-4 w-4" />
-              ) : (
-                <Volume2 className="h-4 w-4" />
-              )}
-            </Button>
-
             <Button
               type="button"
               size="icon"
@@ -420,16 +423,16 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
 
             <Button
               type="button"
-              variant="destructive"
+              variant="secondary"
               size="icon"
               onClick={() => {
                 onEndVoiceCall();
                 onViewChange("chat");
               }}
-              aria-label={lang === "ka" ? "ზარის დასრულება" : "End voice chat"}
-              className="h-11 w-11 rounded-full"
+              aria-label={lang === "ka" ? "ხმოვანი ჩატის დახურვა" : "Close voice chat"}
+              className="h-14 w-14 rounded-full border border-border bg-white/90 text-foreground shadow-sm hover:bg-muted dark:bg-[#2b2b2b]"
             >
-              <PhoneOff className="h-4 w-4" />
+              <X className="h-5 w-5" />
             </Button>
           </div>
         </div>
@@ -451,19 +454,6 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
                 <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
                   {greetingSubtitle}
                 </p>
-
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  {prompts.map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      onClick={() => onSendMessage(prompt)}
-                      className="rounded-full border border-border bg-muted/40 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-breneo-blue/50 hover:bg-breneo-blue/10"
-                    >
-                      {prompt}
-                    </button>
-                  ))}
-                </div>
               </div>
             ) : (
               <div className="flex flex-col gap-3">
@@ -510,16 +500,30 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
           <form
             onSubmit={handleSubmit}
             className={cn(
-              "shrink-0 border-t border-border bg-white px-3 pt-2.5 dark:bg-[#242424]",
+              "shrink-0 border-t border-border bg-white px-4 pt-2.5 dark:bg-[#242424]",
               isMobile
-                ? "pb-[max(0.875rem,env(safe-area-inset-bottom))]"
+                ? "pb-[calc(2rem+env(safe-area-inset-bottom))]"
                 : "pb-3",
             )}
           >
-            <div className="flex items-end gap-2 rounded-2xl border border-border bg-muted/40 p-1.5 dark:bg-[#2b2b2b]">
+            <div className="flex w-full items-center gap-2 overflow-x-auto pb-2.5 scrollbar-hide">
+              {prompts.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  disabled={sending}
+                  onClick={() => onSendMessage(prompt)}
+                  className="shrink-0 whitespace-nowrap rounded-xl border border-primary/25 bg-primary/10 px-4 py-2 text-xs font-medium text-primary transition-colors hover:border-primary/40 hover:bg-primary/15 disabled:opacity-50"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-col rounded-2xl border border-border bg-muted/40 p-2.5 dark:bg-[#2b2b2b]">
               <Textarea
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
+                enterKeyHint="send"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
@@ -530,33 +534,35 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
                   lang === "ka" ? "მიწერე Breneo AI-ს…" : "Message Breneo AI…"
                 }
                 disabled={sending}
-                rows={1}
-                className="min-h-[40px] max-h-28 flex-1 resize-none border-0 bg-transparent px-2.5 py-2 text-base shadow-none focus-visible:ring-0 md:text-sm"
+                rows={3}
+                className="min-h-[80px] max-h-40 w-full resize-none border-0 bg-transparent px-1.5 py-1 text-base shadow-none focus-visible:ring-0 md:text-sm"
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => onViewChange("voice")}
-                aria-label={lang === "ka" ? "ხმოვანი რეჟიმი" : "Voice mode"}
-                title={lang === "ka" ? "ხმოვანი რეჟიმი" : "Voice chat"}
-                className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <Mic className="h-4 w-4" />
-              </Button>
-              <Button
-                type="submit"
-                size="icon"
-                disabled={!draft.trim() || sending}
-                aria-label={lang === "ka" ? "გაგზავნა" : "Send"}
-                className="h-9 w-9 shrink-0 rounded-full bg-breneo-blue text-white hover:bg-breneo-blue/90 disabled:opacity-40"
-              >
-                {sending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-              </Button>
+              <div className="flex items-center justify-end gap-1.5 pt-1.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => onViewChange("voice")}
+                  aria-label={lang === "ka" ? "ხმოვანი რეჟიმი" : "Voice mode"}
+                  title={lang === "ka" ? "ხმოვანი რეჟიმი" : "Voice chat"}
+                  className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <Mic className="h-4 w-4" />
+                </Button>
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={!draft.trim() || sending}
+                  aria-label={lang === "ka" ? "გაგზავნა" : "Send"}
+                  className="h-9 w-9 shrink-0 rounded-full bg-breneo-blue text-white hover:bg-breneo-blue/90 disabled:opacity-40"
+                >
+                  {sending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ArrowUp className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
             </div>
           </form>
         </>
