@@ -68,9 +68,48 @@ function makeTitle(text) {
 export function registerAiChatRoutes(app, deps) {
   const groqApiKey = () => String(process.env.GROQ_API_KEY || "").trim();
   const groqModel = () =>
-    String(process.env.GROQ_CHAT_MODEL || "llama-3.3-70b-versatile").trim();
+    String(process.env.GROQ_CHAT_MODEL || "llama-3.1-8b-instant").trim();
   const groqWhisperModel = () =>
     String(process.env.GROQ_WHISPER_MODEL || "whisper-large-v3-turbo").trim();
+
+  let cachedAvailableChatModel = null;
+
+  async function resolveFallbackChatModel(key, failedModel) {
+    if (cachedAvailableChatModel && cachedAvailableChatModel !== failedModel) {
+      return cachedAvailableChatModel;
+    }
+    try {
+      const modelsRes = await fetch("https://api.groq.com/openai/v1/models", {
+        headers: { Authorization: `Bearer ${key}` },
+      });
+      if (!modelsRes.ok) return null;
+      const payload = await modelsRes.json();
+      const ids = (Array.isArray(payload?.data) ? payload.data : [])
+        .map((m) => String(m?.id || ""))
+        .filter(
+          (id) =>
+            id &&
+            id !== failedModel &&
+            !id.includes("whisper") &&
+            !id.includes("tts") &&
+            !id.includes("guard") &&
+            !id.includes("safeguard") &&
+            !id.includes("orpheus"),
+        );
+      const preferred = [
+        "llama-3.1-8b-instant",
+        "llama-3.3-70b-versatile",
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "qwen/qwen3-32b",
+      ];
+      const match = preferred.find((p) => ids.includes(p)) || ids[0] || null;
+      if (match) cachedAvailableChatModel = match;
+      return match;
+    } catch {
+      return null;
+    }
+  }
 
   app.get("/api/ai/conversations", async (req, res) => {
     const ctx = await deps.requireUserAuth(req, res);
@@ -204,16 +243,15 @@ export function registerAiChatRoutes(app, deps) {
     }));
 
     try {
-      const upstream = await fetch(
-        "https://api.groq.com/openai/v1/chat/completions",
-        {
+      const requestGroq = (modelId) =>
+        fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${key}`,
           },
           body: JSON.stringify({
-            model: groqModel(),
+            model: modelId,
             messages: [
               { role: "system", content: systemContent },
               ...historyMessages,
@@ -222,8 +260,33 @@ export function registerAiChatRoutes(app, deps) {
             temperature: 0.7,
             max_tokens: 1024,
           }),
-        },
-      );
+        });
+
+      const primaryModel = cachedAvailableChatModel || groqModel();
+      let upstream = await requestGroq(primaryModel);
+
+      if (!upstream.ok) {
+        const errText = await upstream.text();
+        if (errText.includes("model_not_found")) {
+          const fallbackModel = await resolveFallbackChatModel(
+            key,
+            primaryModel,
+          );
+          if (fallbackModel) {
+            upstream = await requestGroq(fallbackModel);
+          } else {
+            return res.status(upstream.status >= 400 ? upstream.status : 502).json({
+              detail: errText || "Groq request failed",
+              conversation_id: conv.id,
+            });
+          }
+        } else {
+          return res.status(upstream.status >= 400 ? upstream.status : 502).json({
+            detail: errText || "Groq request failed",
+            conversation_id: conv.id,
+          });
+        }
+      }
 
       if (!upstream.ok) {
         const errText = await upstream.text();
