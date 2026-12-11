@@ -47,6 +47,9 @@ export const BreneoAiWidget: React.FC = () => {
     historyLoading,
     sending,
     error,
+    canRetry,
+    ttsLoadingId,
+    ttsPlayingId,
     voiceState,
     voiceLevel,
     voiceMuted,
@@ -58,6 +61,8 @@ export const BreneoAiWidget: React.FC = () => {
     selectConversation,
     deleteConversation,
     sendMessage,
+    toggleMessageTts,
+    retryLastAction,
     startVoiceRecording,
     stopVoiceRecording,
     endVoiceSession,
@@ -94,6 +99,9 @@ export const BreneoAiWidget: React.FC = () => {
       historyLoading={historyLoading}
       sending={sending}
       error={error}
+      canRetry={canRetry}
+      ttsLoadingId={ttsLoadingId}
+      ttsPlayingId={ttsPlayingId}
       voiceState={voiceState}
       voiceLevel={voiceLevel}
       voiceMuted={voiceMuted}
@@ -102,6 +110,8 @@ export const BreneoAiWidget: React.FC = () => {
       isMobile={isMobile}
       onToggleMute={() => setVoiceMuted((prev) => !prev)}
       onSendMessage={(text) => void sendMessage(text, "text")}
+      onToggleTts={(msg) => void toggleMessageTts(msg)}
+      onRetry={() => void retryLastAction()}
       onNewChat={startNewConversation}
       onSelectConversation={(id) => void selectConversation(id)}
       onDeleteConversation={(id) => void deleteConversation(id)}

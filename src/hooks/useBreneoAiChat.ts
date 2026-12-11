@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   breneoAiApi,
+  formatAiErrorMessage,
   type AiChatMessage,
   type AiChatMode,
   type AiConversationSummary,
+  type AiLanguage,
 } from "@/api/ai/breneoAiApi";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -23,9 +25,15 @@ function recordingMimeType(): string {
   return "";
 }
 
+function detectMessageLanguage(text: string, fallback: AiLanguage): AiLanguage {
+  if (/[\u10A0-\u10FF]/.test(text)) return "ka";
+  if (/[A-Za-z]/.test(text)) return "en";
+  return fallback;
+}
+
 export function useBreneoAiChat() {
   const { language } = useLanguage();
-  const lang: "en" | "ka" = language === "ka" ? "ka" : "en";
+  const lang: AiLanguage = language === "ka" ? "ka" : "en";
 
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
@@ -33,6 +41,11 @@ export function useBreneoAiChat() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [canRetry, setCanRetry] = useState(false);
+
+  // Per-message TTS state
+  const [ttsLoadingId, setTtsLoadingId] = useState<string | null>(null);
+  const [ttsPlayingId, setTtsPlayingId] = useState<string | null>(null);
 
   // Voice state (kept inside the same conversation)
   const [voiceState, setVoiceState] = useState<VoiceCallState>("idle");
@@ -42,17 +55,50 @@ export function useBreneoAiChat() {
   const [voiceReply, setVoiceReply] = useState<string>("");
 
   const abortRef = useRef<AbortController | null>(null);
+  const retryActionRef = useRef<(() => Promise<void>) | null>(null);
+
+  const ttsAbortRef = useRef<AbortController | null>(null);
+  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsObjectUrlRef = useRef<string | null>(null);
+
+  const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const meterRafRef = useRef<number | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
+  const stopTts = useCallback(() => {
+    ttsAbortRef.current?.abort();
+    ttsAbortRef.current = null;
+    if (ttsAudioRef.current) {
+      ttsAudioRef.current.onended = null;
+      ttsAudioRef.current.onerror = null;
+      ttsAudioRef.current.pause();
+      ttsAudioRef.current.src = "";
+      ttsAudioRef.current = null;
+    }
+    if (ttsObjectUrlRef.current) {
+      URL.revokeObjectURL(ttsObjectUrlRef.current);
+      ttsObjectUrlRef.current = null;
+    }
+    setTtsLoadingId(null);
+    setTtsPlayingId(null);
+  }, []);
+
   const stopSpeech = useCallback(() => {
+    stopTts();
+    if (voiceAudioRef.current) {
+      voiceAudioRef.current.onended = null;
+      voiceAudioRef.current.onerror = null;
+      voiceAudioRef.current.pause();
+      voiceAudioRef.current.src = "";
+      voiceAudioRef.current = null;
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
-  }, []);
+  }, [stopTts]);
 
   const stopAudioMeter = useCallback(() => {
     if (meterRafRef.current !== null) {
@@ -91,6 +137,12 @@ export function useBreneoAiChat() {
     };
   }, [stopMedia, stopSpeech]);
 
+  const clearError = useCallback(() => {
+    setError(null);
+    setCanRetry(false);
+    retryActionRef.current = null;
+  }, []);
+
   const refreshHistory = useCallback(async () => {
     setHistoryLoading(true);
     try {
@@ -103,31 +155,43 @@ export function useBreneoAiChat() {
     }
   }, []);
 
+  const ensureConversationId = useCallback(async (): Promise<string> => {
+    if (conversationId) return conversationId;
+    const conv = await breneoAiApi.createConversation(lang);
+    setConversationId(conv.id);
+    return conv.id;
+  }, [conversationId, lang]);
+
   const startNewConversation = useCallback(() => {
     abortRef.current?.abort();
     stopMedia();
     stopSpeech();
     setConversationId(null);
     setMessages([]);
-    setError(null);
+    clearError();
     setVoiceTranscript("");
     setVoiceReply("");
     setVoiceState("idle");
-  }, [stopMedia, stopSpeech]);
+  }, [clearError, stopMedia, stopSpeech]);
 
-  const selectConversation = useCallback(async (id: string) => {
-    setError(null);
-    setHistoryLoading(true);
-    try {
-      const conv = await breneoAiApi.getConversation(id);
-      setConversationId(conv.id);
-      setMessages(conv.messages ?? []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load conversation");
-    } finally {
-      setHistoryLoading(false);
-    }
-  }, []);
+  const selectConversation = useCallback(
+    async (id: string) => {
+      clearError();
+      stopSpeech();
+      setHistoryLoading(true);
+      try {
+        const conv = await breneoAiApi.getConversation(id);
+        setConversationId(conv.id);
+        setMessages(conv.messages ?? []);
+      } catch (e) {
+        const formatted = formatAiErrorMessage(e, lang);
+        setError(formatted.message);
+      } finally {
+        setHistoryLoading(false);
+      }
+    },
+    [clearError, lang, stopSpeech],
+  );
 
   const deleteConversation = useCallback(
     async (id: string) => {
@@ -138,34 +202,104 @@ export function useBreneoAiChat() {
           startNewConversation();
         }
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to delete conversation");
+        const formatted = formatAiErrorMessage(e, lang);
+        setError(formatted.message);
       }
     },
-    [conversationId, startNewConversation],
+    [conversationId, lang, startNewConversation],
   );
 
-  const speakText = useCallback(
-    (text: string) => {
-      if (
-        voiceMuted ||
-        typeof window === "undefined" ||
-        !("speechSynthesis" in window) ||
-        !text.trim()
-      ) {
+  const playBase64Audio = useCallback(
+    async (base64: string, mimeType = "audio/mpeg") => {
+      if (voiceMuted || !base64) {
         setVoiceState("idle");
         return;
       }
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = lang === "ka" ? "ka-GE" : "en-US";
-      utterance.rate = 1.02;
-      utterance.onstart = () => setVoiceState("speaking");
-      utterance.onend = () => setVoiceState("idle");
-      utterance.onerror = () => setVoiceState("idle");
-      setVoiceState("speaking");
-      window.speechSynthesis.speak(utterance);
+      stopSpeech();
+      try {
+        const audio = new Audio(`data:${mimeType};base64,${base64}`);
+        voiceAudioRef.current = audio;
+        audio.onended = () => {
+          if (voiceAudioRef.current === audio) {
+            voiceAudioRef.current = null;
+          }
+          setVoiceState("idle");
+        };
+        audio.onerror = () => {
+          if (voiceAudioRef.current === audio) {
+            voiceAudioRef.current = null;
+          }
+          setVoiceState("idle");
+        };
+        setVoiceState("speaking");
+        await audio.play();
+      } catch {
+        setVoiceState("idle");
+      }
     },
-    [lang, voiceMuted],
+    [stopSpeech, voiceMuted],
+  );
+
+  const toggleMessageTts = useCallback(
+    async (message: AiChatMessage) => {
+      if (!message.content.trim()) return;
+      if (ttsPlayingId === message.id || ttsLoadingId === message.id) {
+        stopTts();
+        return;
+      }
+
+      stopSpeech();
+      clearError();
+      setTtsLoadingId(message.id);
+
+      const controller = new AbortController();
+      ttsAbortRef.current = controller;
+
+      try {
+        const msgLang = detectMessageLanguage(message.content, lang);
+        const blob = await breneoAiApi.synthesizeSpeech({
+          text: message.content,
+          language: msgLang,
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) return;
+
+        const url = URL.createObjectURL(blob);
+        ttsObjectUrlRef.current = url;
+
+        const audio = new Audio(url);
+        ttsAudioRef.current = audio;
+
+        const cleanupAudio = () => {
+          if (ttsAudioRef.current === audio) {
+            ttsAudioRef.current = null;
+          }
+          if (ttsObjectUrlRef.current === url) {
+            URL.revokeObjectURL(url);
+            ttsObjectUrlRef.current = null;
+          }
+          setTtsPlayingId((prev) => (prev === message.id ? null : prev));
+        };
+
+        audio.onended = cleanupAudio;
+        audio.onerror = cleanupAudio;
+
+        setTtsLoadingId(null);
+        setTtsPlayingId(message.id);
+        await audio.play();
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return;
+        stopTts();
+        const formatted = formatAiErrorMessage(e, lang);
+        setError(formatted.message);
+        setCanRetry(formatted.retryable);
+        if (formatted.retryable) {
+          retryActionRef.current = () => toggleMessageTts(message);
+        }
+      }
+    },
+    [clearError, lang, stopSpeech, stopTts, ttsLoadingId, ttsPlayingId],
   );
 
   const sendMessage = useCallback(
@@ -173,15 +307,16 @@ export function useBreneoAiChat() {
       const text = rawText.trim();
       if (!text || sending) return;
 
-      setError(null);
+      clearError();
       setSending(true);
       if (mode === "voice") {
         setVoiceTranscript(text);
         setVoiceState("thinking");
       }
 
+      const userMsgId = `user-${Date.now()}`;
       const userMsg: AiChatMessage = {
-        id: `user-${Date.now()}`,
+        id: userMsgId,
         role: "user",
         content: text,
         mode,
@@ -202,13 +337,13 @@ export function useBreneoAiChat() {
       abortRef.current = controller;
 
       try {
+        const activeId = await ensureConversationId();
         const result = await breneoAiApi.sendMessageStream({
-          conversationId,
-          message: text,
-          language: lang,
-          mode,
+          conversationId: activeId,
+          content: text,
+          inputMode: mode,
+          stream: true,
           signal: controller.signal,
-          onConversationId: (id) => setConversationId(id),
           onDelta: (delta) => {
             setMessages((prev) =>
               prev.map((m) =>
@@ -220,20 +355,35 @@ export function useBreneoAiChat() {
 
         setConversationId(result.conversationId);
         setMessages((prev) =>
-          prev.map((m) => (m.id === assistantId ? result.message : m)),
+          prev.map((m) => {
+            if (m.id === userMsgId && result.userMessageId) {
+              return { ...m, id: result.userMessageId };
+            }
+            if (m.id === assistantId) {
+              return result.message;
+            }
+            return m;
+          }),
         );
         void refreshHistory();
 
         if (mode === "voice") {
           setVoiceReply(result.message.content);
-          speakText(result.message.content);
+          setVoiceState("idle");
         }
       } catch (e) {
         if ((e as Error).name === "AbortError") return;
-        const msg =
-          e instanceof Error ? e.message : "Could not reach Breneo AI.";
-        setError(msg);
-        setMessages((prev) => prev.filter((m) => m.id !== assistantId));
+        const formatted = formatAiErrorMessage(e, lang);
+        setError(formatted.message);
+        setCanRetry(formatted.retryable);
+        if (formatted.retryable) {
+          setMessages((prev) =>
+            prev.filter((m) => m.id !== assistantId && m.id !== userMsgId),
+          );
+          retryActionRef.current = () => sendMessage(text, mode);
+        } else {
+          setMessages((prev) => prev.filter((m) => m.id !== assistantId));
+        }
         if (mode === "voice") {
           setVoiceState("idle");
         }
@@ -241,12 +391,67 @@ export function useBreneoAiChat() {
         setSending(false);
       }
     },
-    [conversationId, lang, refreshHistory, sending, speakText],
+    [clearError, ensureConversationId, lang, refreshHistory, sending],
   );
+
+  const submitVoiceBlob = useCallback(
+    async (blob: Blob) => {
+      if (blob.size < 200) {
+        setVoiceState("idle");
+        return;
+      }
+
+      clearError();
+      setSending(true);
+      setVoiceState("thinking");
+
+      try {
+        const activeId = await ensureConversationId();
+        const res = await breneoAiApi.sendVoiceMessage({
+          conversationId: activeId,
+          audioBlob: blob,
+          language: lang,
+          synthesizeAudio: true,
+        });
+
+        setConversationId(res.conversationId);
+        setMessages((prev) => [...prev, res.userMessage, res.assistantMessage]);
+        setVoiceTranscript(res.transcript || res.userMessage.content);
+        setVoiceReply(res.assistantMessage.content);
+        void refreshHistory();
+
+        if (res.audioBase64) {
+          await playBase64Audio(res.audioBase64, res.audioMimeType);
+        } else {
+          setVoiceState("idle");
+        }
+      } catch (e) {
+        const formatted = formatAiErrorMessage(e, lang);
+        setError(formatted.message);
+        setCanRetry(formatted.retryable);
+        if (formatted.retryable) {
+          retryActionRef.current = () => submitVoiceBlob(blob);
+        }
+        setVoiceState("idle");
+      } finally {
+        setSending(false);
+      }
+    },
+    [clearError, ensureConversationId, lang, playBase64Audio, refreshHistory],
+  );
+
+  const retryLastAction = useCallback(async () => {
+    const action = retryActionRef.current;
+    if (!action) return;
+    retryActionRef.current = null;
+    setCanRetry(false);
+    setError(null);
+    await action();
+  }, []);
 
   const startVoiceRecording = useCallback(async () => {
     if (sending) return;
-    setError(null);
+    clearError();
     stopSpeech();
 
     if (
@@ -319,29 +524,7 @@ export function useBreneoAiChat() {
           streamRef.current.getTracks().forEach((t) => t.stop());
           streamRef.current = null;
         }
-        if (blob.size < 200) {
-          setVoiceState("idle");
-          return;
-        }
-        setVoiceState("thinking");
-        try {
-          const transcript = await breneoAiApi.transcribeVoice(blob);
-          if (!transcript) {
-            setError(
-              lang === "ka"
-                ? "ხმა ვერ გაიშიფრა. სცადე თავიდან."
-                : "Could not hear that clearly. Please try again.",
-            );
-            setVoiceState("idle");
-            return;
-          }
-          await sendMessage(transcript, "voice");
-        } catch (e) {
-          setError(
-            e instanceof Error ? e.message : "Voice transcription failed.",
-          );
-          setVoiceState("idle");
-        }
+        await submitVoiceBlob(blob);
       };
 
       mediaRecorderRef.current = recorder;
@@ -355,7 +538,7 @@ export function useBreneoAiChat() {
       );
       setVoiceState("idle");
     }
-  }, [lang, sendMessage, sending, stopSpeech]);
+  }, [clearError, lang, sending, stopAudioMeter, stopSpeech, submitVoiceBlob]);
 
   const stopVoiceRecording = useCallback(() => {
     const recorder = mediaRecorderRef.current;
@@ -381,6 +564,9 @@ export function useBreneoAiChat() {
     historyLoading,
     sending,
     error,
+    canRetry,
+    ttsLoadingId,
+    ttsPlayingId,
     voiceState,
     voiceLevel,
     voiceMuted,
@@ -393,6 +579,8 @@ export function useBreneoAiChat() {
     selectConversation,
     deleteConversation,
     sendMessage,
+    toggleMessageTts,
+    retryLastAction,
     startVoiceRecording,
     stopVoiceRecording,
     endVoiceSession,

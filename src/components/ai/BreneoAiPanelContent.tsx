@@ -7,7 +7,10 @@ import {
   Mic,
   Minus,
   Plus,
+  RotateCcw,
+  Square,
   Trash2,
+  Volume2,
   X,
 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -32,6 +35,9 @@ interface BreneoAiPanelContentProps {
   historyLoading: boolean;
   sending: boolean;
   error: string | null;
+  canRetry?: boolean;
+  ttsLoadingId?: string | null;
+  ttsPlayingId?: string | null;
   voiceState: VoiceCallState;
   voiceLevel: number;
   voiceMuted: boolean;
@@ -40,6 +46,8 @@ interface BreneoAiPanelContentProps {
   isMobile?: boolean;
   onToggleMute: () => void;
   onSendMessage: (text: string) => void;
+  onToggleTts?: (message: AiChatMessage) => void;
+  onRetry?: () => void;
   onNewChat: () => void;
   onSelectConversation: (id: string) => void;
   onDeleteConversation: (id: string) => void;
@@ -92,6 +100,9 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
   historyLoading,
   sending,
   error,
+  canRetry = false,
+  ttsLoadingId = null,
+  ttsPlayingId = null,
   voiceState,
   voiceLevel,
   voiceMuted,
@@ -100,6 +111,8 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
   isMobile = false,
   onToggleMute,
   onSendMessage,
+  onToggleTts,
+  onRetry,
   onNewChat,
   onSelectConversation,
   onDeleteConversation,
@@ -379,9 +392,23 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
               </p>
             ) : null}
             {error ? (
-              <p className="mt-3 text-xs text-rose-600 dark:text-rose-300">
-                {error}
-              </p>
+              <div className="mt-3 flex flex-col items-center gap-1.5">
+                <p className="text-xs text-rose-600 dark:text-rose-300">
+                  {error}
+                </p>
+                {canRetry && onRetry ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onRetry}
+                    className="h-7 gap-1.5 rounded-full px-3 text-xs"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    {lang === "ka" ? "თავიდან ცდა" : "Retry"}
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
           </div>
 
@@ -459,6 +486,11 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
               <div className="flex flex-col gap-3">
                 {messages.map((msg) => {
                   const isUser = msg.role === "user";
+                  const isTtsLoading = ttsLoadingId === msg.id;
+                  const isTtsPlaying = ttsPlayingId === msg.id;
+                  const showListenBtn =
+                    !isUser && Boolean(msg.content.trim()) && Boolean(onToggleTts);
+
                   return (
                     <div
                       key={msg.id}
@@ -470,26 +502,86 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
                       {!isUser ? (
                         <BreneoAiIllustration
                           animated={false}
-                          className="h-7 w-7 rounded-full border border-border/50"
+                          className="h-7 w-7 shrink-0 rounded-full border border-border/50"
                         />
                       ) : null}
                       <div
                         className={cn(
-                          "max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
-                          isUser
-                            ? "rounded-br-md bg-breneo-blue text-white"
-                            : "rounded-bl-md bg-[#F2F3F5] text-foreground dark:bg-[#333333]",
+                          "flex max-w-[80%] flex-col gap-1",
+                          isUser ? "items-end" : "items-start",
                         )}
                       >
-                        {msg.content ? msg.content : <TypingDots />}
+                        <div
+                          className={cn(
+                            "w-full whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
+                            isUser
+                              ? "rounded-br-md bg-breneo-blue text-white"
+                              : "rounded-bl-md bg-[#F2F3F5] text-foreground dark:bg-[#333333]",
+                          )}
+                        >
+                          {msg.content ? msg.content : <TypingDots />}
+                        </div>
+                        {showListenBtn ? (
+                          <button
+                            type="button"
+                            onClick={() => onToggleTts?.(msg)}
+                            aria-label={
+                              isTtsPlaying
+                                ? lang === "ka"
+                                  ? "გაჩერება"
+                                  : "Stop"
+                                : lang === "ka"
+                                  ? "მოსმენა"
+                                  : "Listen"
+                            }
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          >
+                            {isTtsLoading ? (
+                              <>
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                                <span>
+                                  {lang === "ka" ? "მზადდება…" : "Loading…"}
+                                </span>
+                              </>
+                            ) : isTtsPlaying ? (
+                              <>
+                                <Square className="h-2.5 w-2.5 fill-current" />
+                                <span>
+                                  {lang === "ka" ? "გაჩერება" : "Stop"}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 className="h-3 w-3" />
+                                <span>
+                                  {lang === "ka" ? "მოსმენა" : "Listen"}
+                                </span>
+                              </>
+                            )}
+                          </button>
+                        ) : null}
                       </div>
                     </div>
                   );
                 })}
                 {error ? (
-                  <p className="pl-9 text-xs text-rose-600 dark:text-rose-300">
-                    {error}
-                  </p>
+                  <div className="flex items-center gap-2 pl-9">
+                    <p className="text-xs text-rose-600 dark:text-rose-300">
+                      {error}
+                    </p>
+                    {canRetry && onRetry ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={onRetry}
+                        className="h-6 gap-1 rounded-full px-2.5 text-[11px]"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        {lang === "ka" ? "თავიდან ცდა" : "Retry"}
+                      </Button>
+                    ) : null}
+                  </div>
                 ) : null}
                 <div ref={bottomRef} />
               </div>

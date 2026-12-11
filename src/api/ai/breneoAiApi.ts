@@ -1,19 +1,23 @@
-import { employerBffFetch } from "@/api/employer/employerBffClient";
-import { getJobApplicationsApiBaseUrl } from "@/api/employer/employerJobsApiBase";
+import { BRENEO_API_BASE_URL } from "@/api/auth/config";
+import { TokenManager } from "@/api/auth/tokenManager";
 
 export type AiChatMode = "text" | "voice";
+export type AiLanguage = "en" | "ka";
 
 export interface AiChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   mode?: AiChatMode;
+  sources?: unknown[];
+  outOfScope?: boolean;
   createdAt: string;
 }
 
 export interface AiConversationSummary {
   id: string;
   title: string;
+  language?: AiLanguage;
   createdAt: string;
   updatedAt: string;
   messageCount: number;
@@ -23,136 +27,505 @@ export interface AiConversation extends AiConversationSummary {
   messages: AiChatMessage[];
 }
 
+export interface AiVoiceResponse {
+  conversationId: string;
+  transcript: string;
+  userMessage: AiChatMessage;
+  assistantMessage: AiChatMessage;
+  sources: unknown[];
+  outOfScope: boolean;
+  audioBase64?: string;
+  audioMimeType?: string;
+}
+
+export interface AiErrorPayload {
+  code?: string;
+  message?: string;
+}
+
+export class AiApiError extends Error {
+  status: number;
+  code?: string;
+  retryable: boolean;
+
+  constructor(
+    message: string,
+    options: { status: number; code?: string; retryable?: boolean },
+  ) {
+    super(message);
+    this.name = "AiApiError";
+    this.status = options.status;
+    this.code = options.code;
+    this.retryable = Boolean(options.retryable);
+  }
+}
+
+export function formatAiErrorMessage(
+  err: unknown,
+  lang: AiLanguage,
+): { message: string; code?: string; status?: number; retryable: boolean } {
+  if (err instanceof AiApiError) {
+    if (err.status === 401) {
+      return {
+        message:
+          lang === "ka"
+            ? "სესია ამოიწურა. გთხოვ, თავიდან შეხვიდე სისტემაში."
+            : "Your session expired. Please sign in again.",
+        code: err.code,
+        status: err.status,
+        retryable: false,
+      };
+    }
+    if (err.status === 429 || err.code === "rate_limit_exceeded") {
+      return {
+        message:
+          lang === "ka"
+            ? "მოთხოვნების ლიმიტი ამოიწურა. გთხოვ, ცოტა ხანში სცადე თავიდან."
+            : "Rate limit reached. Please wait a moment and try again.",
+        code: err.code || "rate_limit_exceeded",
+        status: err.status,
+        retryable: false,
+      };
+    }
+    if (
+      err.status === 503 ||
+      err.code === "ai_not_configured" ||
+      err.code === "ai_provider_error"
+    ) {
+      return {
+        message:
+          lang === "ka"
+            ? "Breneo AI ან ხმოვანი სერვისი დროებით მიუწვდომელია."
+            : "Breneo AI or voice service is temporarily unavailable.",
+        code: err.code || "ai_provider_error",
+        status: err.status,
+        retryable: false,
+      };
+    }
+    if (err.status === 504 || err.code === "ai_timeout") {
+      return {
+        message:
+          lang === "ka"
+            ? "პასუხის დრო ამოიწურა. შეგიძლია თავიდან სცადო."
+            : "The AI request timed out. Please try again.",
+        code: err.code || "ai_timeout",
+        status: err.status,
+        retryable: true,
+      };
+    }
+    return {
+      message: err.message,
+      code: err.code,
+      status: err.status,
+      retryable: err.retryable,
+    };
+  }
+
+  return {
+    message:
+      err instanceof Error
+        ? err.message
+        : lang === "ka"
+          ? "Breneo AI-სთან დაკავშირება ვერ მოხერხდა."
+          : "Could not reach Breneo AI.",
+    retryable: false,
+  };
+}
+
+function getAiApiBaseUrl(): string {
+  const override = (
+    import.meta.env.VITE_AI_API_BASE_URL as string | undefined
+  )?.trim();
+  const base = override || BRENEO_API_BASE_URL;
+  return base.replace(/\/+$/, "");
+}
+
 function aiUrl(path: string): string {
-  const base = getJobApplicationsApiBaseUrl().replace(/\/$/, "");
+  const base = getAiApiBaseUrl();
   const p = path.startsWith("/") ? path : `/${path}`;
   if (!base) return p;
   return new URL(p, `${base}/`).toString();
 }
 
-async function parseErrorDetail(res: Response): Promise<string> {
+function handleUnauthorizedRedirect(): void {
+  if (TokenManager.isInSessionRestoration()) return;
+  TokenManager.clearTokens(false);
+  if (
+    typeof window !== "undefined" &&
+    !window.location.pathname.includes("/auth/")
+  ) {
+    window.location.href = "/auth/login";
+  }
+}
+
+async function aiFetch(path: string, init?: RequestInit): Promise<Response> {
+  let token = await TokenManager.getValidAccessToken();
+  if (!token) {
+    handleUnauthorizedRedirect();
+    throw new AiApiError("Not authenticated", {
+      status: 401,
+      code: "unauthorized",
+    });
+  }
+
+  const buildHeaders = (accessToken: string): Headers => {
+    const headers = new Headers(init?.headers);
+    headers.set("Authorization", `Bearer ${accessToken}`);
+    if (init?.body instanceof FormData) {
+      headers.delete("Content-Type");
+    }
+    return headers;
+  };
+
+  let res = await fetch(aiUrl(path), {
+    ...init,
+    headers: buildHeaders(token),
+  });
+
+  if (res.status === 401) {
+    const refreshed = await TokenManager.refreshAccessToken();
+    if (refreshed) {
+      res = await fetch(aiUrl(path), {
+        ...init,
+        headers: buildHeaders(refreshed),
+      });
+    }
+    if (res.status === 401) {
+      handleUnauthorizedRedirect();
+      throw await parseApiError(res);
+    }
+  }
+
+  return res;
+}
+
+function parseErrorObject(
+  data: Record<string, unknown>,
+  status: number,
+): AiApiError {
+  const errObj = data.error;
+  if (errObj && typeof errObj === "object") {
+    const { code, message } = errObj as AiErrorPayload;
+    const msg =
+      typeof message === "string" && message.trim()
+        ? message.trim()
+        : `Request failed (${status})`;
+    const errCode = typeof code === "string" ? code : undefined;
+    return new AiApiError(msg, {
+      status,
+      code: errCode,
+      retryable: status === 504 || errCode === "ai_timeout",
+    });
+  }
+
+  const detail =
+    typeof data.detail === "string" && data.detail.trim()
+      ? data.detail.trim()
+      : typeof data.message === "string" && data.message.trim()
+        ? data.message.trim()
+        : typeof data.error === "string" && data.error.trim()
+          ? data.error.trim()
+          : `Request failed (${status})`;
+
+  const code = typeof data.code === "string" ? data.code : undefined;
+  return new AiApiError(detail, {
+    status,
+    code,
+    retryable: status === 504 || code === "ai_timeout",
+  });
+}
+
+async function parseApiError(res: Response): Promise<AiApiError> {
   try {
     const text = await res.text();
-    if (!text.trim()) return `Request failed (${res.status})`;
+    if (!text.trim()) {
+      return new AiApiError(`Request failed (${res.status})`, {
+        status: res.status,
+        retryable: res.status === 504,
+      });
+    }
     const data = JSON.parse(text) as Record<string, unknown>;
-    if (typeof data.detail === "string" && data.detail.trim()) {
-      return data.detail.trim();
-    }
-    if (typeof data.error === "string" && data.error.trim()) {
-      return data.error.trim();
-    }
-    return text;
+    return parseErrorObject(data, res.status);
   } catch {
-    return `Request failed (${res.status})`;
+    return new AiApiError(`Request failed (${res.status})`, {
+      status: res.status,
+      retryable: res.status === 504,
+    });
   }
+}
+
+function normalizeMessage(raw: Record<string, unknown>): AiChatMessage {
+  const modeRaw = raw.input_mode ?? raw.mode;
+  const mode: AiChatMode | undefined =
+    modeRaw === "voice" || modeRaw === "text" ? modeRaw : undefined;
+
+  return {
+    id: String(raw.id ?? crypto.randomUUID()),
+    role: raw.role === "user" ? "user" : "assistant",
+    content: String(raw.content ?? ""),
+    mode,
+    sources: Array.isArray(raw.sources) ? raw.sources : undefined,
+    outOfScope:
+      typeof raw.out_of_scope === "boolean"
+        ? raw.out_of_scope
+        : typeof raw.outOfScope === "boolean"
+          ? raw.outOfScope
+          : undefined,
+    createdAt: String(
+      raw.created_at ?? raw.createdAt ?? new Date().toISOString(),
+    ),
+  };
+}
+
+function normalizeConversationSummary(
+  raw: Record<string, unknown>,
+): AiConversationSummary {
+  const messages = Array.isArray(raw.messages) ? raw.messages : [];
+  return {
+    id: String(raw.id ?? ""),
+    title: String(raw.title ?? ""),
+    language: raw.language === "ka" || raw.language === "en" ? raw.language : undefined,
+    createdAt: String(
+      raw.created_at ?? raw.createdAt ?? new Date().toISOString(),
+    ),
+    updatedAt: String(
+      raw.updated_at ?? raw.updatedAt ?? raw.created_at ?? new Date().toISOString(),
+    ),
+    messageCount:
+      typeof raw.message_count === "number"
+        ? raw.message_count
+        : typeof raw.messageCount === "number"
+          ? raw.messageCount
+          : messages.length,
+  };
+}
+
+function normalizeConversation(raw: Record<string, unknown>): AiConversation {
+  const summary = normalizeConversationSummary(raw);
+  const rawMessages = Array.isArray(raw.messages) ? raw.messages : [];
+  return {
+    ...summary,
+    messages: rawMessages.map((m) =>
+      normalizeMessage(m as Record<string, unknown>),
+    ),
+  };
 }
 
 export const breneoAiApi = {
   async listConversations(): Promise<AiConversationSummary[]> {
-    const res = await employerBffFetch(aiUrl("/api/ai/conversations"), {
+    const res = await aiFetch("/api/ai/conversations/", {
       method: "GET",
       headers: { Accept: "application/json" },
     });
-    if (!res.ok) throw new Error(await parseErrorDetail(res));
-    const data = (await res.json()) as {
-      conversations?: AiConversationSummary[];
-    };
-    return Array.isArray(data.conversations) ? data.conversations : [];
+    if (!res.ok) throw await parseApiError(res);
+    const data = (await res.json()) as
+      | Record<string, unknown>[]
+      | {
+          conversations?: Record<string, unknown>[];
+          results?: Record<string, unknown>[];
+        };
+
+    const rawList = Array.isArray(data)
+      ? data
+      : Array.isArray(data.conversations)
+        ? data.conversations
+        : Array.isArray(data.results)
+          ? data.results
+          : [];
+
+    return rawList.map(normalizeConversationSummary);
   },
 
-  async createConversation(title?: string): Promise<AiConversation> {
-    const res = await employerBffFetch(aiUrl("/api/ai/conversations"), {
+  async createConversation(
+    language: AiLanguage = "ka",
+    title?: string,
+  ): Promise<AiConversation> {
+    const payload: Record<string, unknown> = { language };
+    if (title) payload.title = title;
+
+    const res = await aiFetch("/api/ai/conversations/", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
       },
-      body: JSON.stringify({ title }),
+      body: JSON.stringify(payload),
     });
-    if (!res.ok) throw new Error(await parseErrorDetail(res));
-    const data = (await res.json()) as { conversation: AiConversation };
-    return data.conversation;
+    if (!res.ok) throw await parseApiError(res);
+    const data = (await res.json()) as Record<string, unknown>;
+    const convRaw =
+      data.conversation && typeof data.conversation === "object"
+        ? (data.conversation as Record<string, unknown>)
+        : data;
+    return normalizeConversation(convRaw);
   },
 
   async getConversation(id: string): Promise<AiConversation> {
-    const res = await employerBffFetch(
-      aiUrl(`/api/ai/conversations/${encodeURIComponent(id)}`),
+    const res = await aiFetch(
+      `/api/ai/conversations/${encodeURIComponent(id)}/`,
       {
         method: "GET",
         headers: { Accept: "application/json" },
       },
     );
-    if (!res.ok) throw new Error(await parseErrorDetail(res));
-    const data = (await res.json()) as { conversation: AiConversation };
-    return data.conversation;
+    if (!res.ok) throw await parseApiError(res);
+    const data = (await res.json()) as Record<string, unknown>;
+    const convRaw =
+      data.conversation && typeof data.conversation === "object"
+        ? (data.conversation as Record<string, unknown>)
+        : data;
+    return normalizeConversation(convRaw);
   },
 
   async deleteConversation(id: string): Promise<void> {
-    const res = await employerBffFetch(
-      aiUrl(`/api/ai/conversations/${encodeURIComponent(id)}`),
+    const res = await aiFetch(
+      `/api/ai/conversations/${encodeURIComponent(id)}/`,
       {
         method: "DELETE",
         headers: { Accept: "application/json" },
       },
     );
-    if (!res.ok) throw new Error(await parseErrorDetail(res));
+    if (!res.ok) throw await parseApiError(res);
   },
 
   async sendMessageStream(params: {
-    conversationId?: string | null;
-    message: string;
-    language: "en" | "ka";
-    mode: AiChatMode;
+    conversationId: string;
+    content: string;
+    inputMode?: AiChatMode;
+    stream?: boolean;
     signal?: AbortSignal;
-    onConversationId?: (id: string) => void;
     onDelta?: (delta: string) => void;
-  }): Promise<{ conversationId: string; message: AiChatMessage }> {
-    const res = await employerBffFetch(aiUrl("/api/ai/chat"), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/event-stream, application/json",
+  }): Promise<{
+    conversationId: string;
+    userMessageId?: string;
+    message: AiChatMessage;
+  }> {
+    const inputMode = params.inputMode ?? "text";
+    const stream = params.stream ?? true;
+
+    const res = await aiFetch(
+      `/api/ai/conversations/${encodeURIComponent(params.conversationId)}/messages/`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream, application/json",
+        },
+        body: JSON.stringify({
+          content: params.content,
+          stream,
+          input_mode: inputMode,
+        }),
+        signal: params.signal,
       },
-      body: JSON.stringify({
-        conversation_id: params.conversationId || undefined,
-        message: params.message,
-        language: params.language,
-        mode: params.mode,
-        stream: true,
-      }),
-      signal: params.signal,
-    });
+    );
 
     if (!res.ok) {
-      throw new Error(await parseErrorDetail(res));
+      throw await parseApiError(res);
     }
 
     const contentType = res.headers.get("content-type") || "";
     if (!contentType.includes("text/event-stream") || !res.body) {
-      const data = (await res.json()) as {
-        conversation_id: string;
-        message?: AiChatMessage;
-        reply?: string;
+      const data = (await res.json()) as Record<string, unknown>;
+      const assistantRaw =
+        data.assistant_message && typeof data.assistant_message === "object"
+          ? (data.assistant_message as Record<string, unknown>)
+          : data.message && typeof data.message === "object"
+            ? (data.message as Record<string, unknown>)
+            : null;
+      const msg: AiChatMessage = assistantRaw
+        ? normalizeMessage(assistantRaw)
+        : {
+            id: String(data.assistant_message_id ?? crypto.randomUUID()),
+            role: "assistant",
+            content: String(data.reply ?? data.content ?? data.text ?? ""),
+            mode: inputMode,
+            sources: Array.isArray(data.sources) ? data.sources : undefined,
+            outOfScope:
+              typeof data.out_of_scope === "boolean"
+                ? data.out_of_scope
+                : undefined,
+            createdAt: new Date().toISOString(),
+          };
+      return {
+        conversationId: String(data.conversation_id ?? params.conversationId),
+        userMessageId:
+          typeof data.user_message_id === "string"
+            ? data.user_message_id
+            : undefined,
+        message: msg,
       };
-      if (data.conversation_id) {
-        params.onConversationId?.(data.conversation_id);
-      }
-      const msg: AiChatMessage = data.message ?? {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        content: data.reply || "",
-        mode: params.mode,
-        createdAt: new Date().toISOString(),
-      };
-      return { conversationId: data.conversation_id, message: msg };
     }
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
-    let resolvedConvId = params.conversationId || "";
+    let currentEvent = "";
     let fullText = "";
+    let userMessageId: string | undefined;
+    let assistantMessageId: string | undefined;
+    let sources: unknown[] | undefined;
+    let outOfScope: boolean | undefined;
     let finalMessage: AiChatMessage | null = null;
+
+    const processLine = (rawLine: string) => {
+      const line = rawLine.replace(/\r$/, "");
+      if (line === "") {
+        currentEvent = "";
+        return;
+      }
+      if (line.startsWith("event:")) {
+        currentEvent = line.slice(6).trim();
+        return;
+      }
+      if (!line.startsWith("data:")) return;
+
+      const payload = line.slice(5).trim();
+      if (!payload || payload === "[DONE]") return;
+
+      let parsed: Record<string, unknown>;
+      try {
+        parsed = JSON.parse(payload) as Record<string, unknown>;
+      } catch {
+        return;
+      }
+
+      const eventType =
+        currentEvent || (typeof parsed.type === "string" ? parsed.type : "");
+
+      if (eventType === "delta") {
+        const delta =
+          typeof parsed.text === "string"
+            ? parsed.text
+            : typeof parsed.delta === "string"
+              ? parsed.delta
+              : "";
+        if (delta) {
+          fullText += delta;
+          params.onDelta?.(delta);
+        }
+      } else if (eventType === "done") {
+        if (typeof parsed.user_message_id === "string") {
+          userMessageId = parsed.user_message_id;
+        }
+        if (typeof parsed.assistant_message_id === "string") {
+          assistantMessageId = parsed.assistant_message_id;
+        }
+        if (Array.isArray(parsed.sources)) {
+          sources = parsed.sources;
+        }
+        if (typeof parsed.out_of_scope === "boolean") {
+          outOfScope = parsed.out_of_scope;
+        }
+        if (parsed.message && typeof parsed.message === "object") {
+          finalMessage = normalizeMessage(
+            parsed.message as Record<string, unknown>,
+          );
+        }
+      } else if (eventType === "error") {
+        throw parseErrorObject(parsed, 500);
+      }
+    };
 
     while (true) {
       const { value, done } = await reader.read();
@@ -160,64 +533,106 @@ export const breneoAiApi = {
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
       buffer = lines.pop() ?? "";
-
       for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith("data:")) continue;
-        const payload = trimmed.slice(5).trim();
-        if (payload === "[DONE]") continue;
-        try {
-          const event = JSON.parse(payload) as {
-            type?: string;
-            conversation_id?: string;
-            delta?: string;
-            message?: AiChatMessage;
-            detail?: string;
-          };
-          if (event.type === "meta" && event.conversation_id) {
-            resolvedConvId = event.conversation_id;
-            params.onConversationId?.(resolvedConvId);
-          } else if (event.type === "delta" && typeof event.delta === "string") {
-            fullText += event.delta;
-            params.onDelta?.(event.delta);
-          } else if (event.type === "done") {
-            if (event.conversation_id) resolvedConvId = event.conversation_id;
-            if (event.message) finalMessage = event.message;
-          } else if (event.type === "error") {
-            throw new Error(event.detail || "Stream error");
-          }
-        } catch (err) {
-          if (err instanceof Error && err.message !== "Unexpected end of JSON input") {
-            // Re-throw explicit stream errors, ignore partial JSON
-            if (err.message === "Stream error") throw err;
-          }
-        }
+        processLine(line);
       }
     }
 
+    if (buffer.trim()) {
+      processLine(buffer);
+    }
+
     return {
-      conversationId: resolvedConvId,
+      conversationId: params.conversationId,
+      userMessageId,
       message: finalMessage ?? {
-        id: crypto.randomUUID(),
+        id: assistantMessageId ?? crypto.randomUUID(),
         role: "assistant",
         content: fullText,
-        mode: params.mode,
+        mode: inputMode,
+        sources,
+        outOfScope,
         createdAt: new Date().toISOString(),
       },
     };
   },
 
-  async transcribeVoice(audioBlob: Blob): Promise<string> {
-    const res = await employerBffFetch(aiUrl("/api/ai/voice/transcribe"), {
+  async synthesizeSpeech(params: {
+    text: string;
+    language: AiLanguage;
+    signal?: AbortSignal;
+  }): Promise<Blob> {
+    const res = await aiFetch("/api/ai/tts/", {
       method: "POST",
       headers: {
-        "Content-Type": audioBlob.type || "audio/webm",
-        Accept: "application/json",
+        "Content-Type": "application/json",
+        Accept: "audio/mpeg, application/json",
       },
-      body: audioBlob,
+      body: JSON.stringify({
+        text: params.text,
+        language: params.language,
+      }),
+      signal: params.signal,
     });
-    if (!res.ok) throw new Error(await parseErrorDetail(res));
-    const data = (await res.json()) as { text?: string };
-    return String(data.text || "").trim();
+    if (!res.ok) throw await parseApiError(res);
+    return res.blob();
+  },
+
+  async sendVoiceMessage(params: {
+    conversationId: string;
+    audioBlob: Blob;
+    language?: AiLanguage;
+    synthesizeAudio?: boolean;
+    signal?: AbortSignal;
+  }): Promise<AiVoiceResponse> {
+    const formData = new FormData();
+    const ext = params.audioBlob.type.includes("mp4") ? "mp4" : "webm";
+    formData.append("audio", params.audioBlob, `speech.${ext}`);
+    if (params.language) {
+      formData.append("language", params.language);
+    }
+    formData.append(
+      "synthesize_audio",
+      params.synthesizeAudio === false ? "false" : "true",
+    );
+
+    const res = await aiFetch(
+      `/api/ai/conversations/${encodeURIComponent(params.conversationId)}/voice/`,
+      {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+        },
+        body: formData,
+        signal: params.signal,
+      },
+    );
+    if (!res.ok) throw await parseApiError(res);
+
+    const data = (await res.json()) as Record<string, unknown>;
+    const userRaw = (data.user_message ?? {}) as Record<string, unknown>;
+    const assistantRaw = (data.assistant_message ?? {}) as Record<
+      string,
+      unknown
+    >;
+
+    return {
+      conversationId: String(data.conversation_id ?? params.conversationId),
+      transcript: String(data.transcript ?? userRaw.content ?? ""),
+      userMessage: normalizeMessage({ ...userRaw, role: "user", input_mode: "voice" }),
+      assistantMessage: normalizeMessage({
+        ...assistantRaw,
+        role: "assistant",
+        input_mode: "voice",
+      }),
+      sources: Array.isArray(data.sources) ? data.sources : [],
+      outOfScope: Boolean(data.out_of_scope),
+      audioBase64:
+        typeof data.audio_base64 === "string" ? data.audio_base64 : undefined,
+      audioMimeType:
+        typeof data.audio_mime_type === "string"
+          ? data.audio_mime_type
+          : "audio/mpeg",
+    };
   },
 };
