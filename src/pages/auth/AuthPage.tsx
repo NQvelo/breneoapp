@@ -13,19 +13,16 @@ import axios from "axios";
 import { AuthCoverImage } from "@/components/auth/AuthCoverImage";
 import { AuthPageHeader } from "@/components/auth/AuthPageHeader";
 import { AuthLegalNotice } from "@/components/auth/AuthLegalNotice";
-import { useLanguage, useTranslation } from "@/contexts/LanguageContext";
+import { useTranslation } from "@/contexts/LanguageContext";
 import {
   clearOnboardingDraft,
-  DIRECT_REGISTER_KEY,
   hasCompletedOnboarding,
   ONBOARDING_PENDING_EMAIL_KEY,
   ONBOARDING_SIGNUP_INTENT_KEY,
 } from "@/onboarding/onboardingAnswers";
-import { getLocalizedPath } from "@/utils/localeUtils";
 
 const AuthPage: React.FC = () => {
   const navigate = useNavigate();
-  const { language } = useLanguage();
   const t = useTranslation();
   const [showPassword, setShowPassword] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState<Country | undefined>(
@@ -39,15 +36,11 @@ const AuthPage: React.FC = () => {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const openedRegisterDirectly =
-    sessionStorage.getItem(DIRECT_REGISTER_KEY) === "1";
   const openedFromOnboarding =
     sessionStorage.getItem(ONBOARDING_SIGNUP_INTENT_KEY) === "1";
-  if (
-    !openedRegisterDirectly &&
-    (!openedFromOnboarding || !hasCompletedOnboarding())
-  ) {
-    return <Navigate to={getLocalizedPath("/start", language)} replace />;
+  const allowSignup = openedFromOnboarding && hasCompletedOnboarding();
+  if (!allowSignup) {
+    return <Navigate to="/ka/start" replace />;
   }
 
   const handleRegister = async (event: React.FormEvent) => {
@@ -65,11 +58,7 @@ const AuthPage: React.FC = () => {
         password: password,
       });
 
-      if (
-        !openedRegisterDirectly &&
-        openedFromOnboarding &&
-        hasCompletedOnboarding()
-      ) {
+      if (openedFromOnboarding && hasCompletedOnboarding()) {
         localStorage.setItem(
           ONBOARDING_PENDING_EMAIL_KEY,
           email.trim().toLowerCase(),
@@ -78,7 +67,6 @@ const AuthPage: React.FC = () => {
         localStorage.removeItem(ONBOARDING_PENDING_EMAIL_KEY);
         clearOnboardingDraft();
       }
-      sessionStorage.removeItem(DIRECT_REGISTER_KEY);
       sessionStorage.removeItem(ONBOARDING_SIGNUP_INTENT_KEY);
 
       // Save email & password temporarily for auto-login

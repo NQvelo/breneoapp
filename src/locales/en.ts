@@ -88,7 +88,8 @@ export const en = {
     finish: "Create my account",
     popular: "Most useful",
     intentTitle: "What do you want to do?",
-    intentSubtitle: "Pick the path that fits you. You can use the others later.",
+    intentSubtitle:
+      "Pick the path that fits you. You can use the others later.",
     intents: {
       jobs: {
         title: "Find matching jobs",
@@ -117,7 +118,8 @@ export const en = {
       balance: "Better balance between work and life",
     },
     chartTitle: "A clear profile gets you further",
-    chartSubtitle: "Breneo uses what you tell us to line up jobs, learning, and interviews.",
+    chartSubtitle:
+      "Breneo uses what you tell us to line up jobs, learning, and interviews.",
     chartProfile: "With Breneo AI",
     chartStart: "Other platforms",
     chartNote:
@@ -314,8 +316,7 @@ export const en = {
     interests: "Interests",
     profileWelcome: {
       title: "Filling your profile is important",
-      subtitle:
-        "A complete profile lets Breneo AI match more jobs with you.",
+      subtitle: "A complete profile lets Breneo AI match more jobs with you.",
       whyTitle: "Why this is important for you",
       whyBody:
         "Add your education, experience, skills, or CV so Breneo AI can match jobs with you.",
@@ -642,7 +643,8 @@ export const en = {
           "This removes the saved CV, About Me, education, work experience, and skills. Your name, phone, location, and photo stay.",
         removeCvConfirm: "Remove CV",
         uploadSuccessTitle: "CV saved",
-        uploadSuccessBody: "Your resume was uploaded and saved to your profile.",
+        uploadSuccessBody:
+          "Your resume was uploaded and saved to your profile.",
         uploadFailureTitle: "Upload failed",
         viewProfile: "View profile",
         fileTooLarge: "CV file size must be 10 MB or less.",
@@ -941,7 +943,8 @@ export const en = {
     noMatchingLessons: "No lessons match your search.",
     noProfessionQuizAtoms: "No more quizzes are available for this profession.",
     startProfessionQuiz: "Start quiz",
-    professionQuizCompleted: "You completed all available quizzes for this profession.",
+    professionQuizCompleted:
+      "You completed all available quizzes for this profession.",
     lessonStepProgress: "Step {current} of {total}",
     previousStep: "Previous",
     continueStep: "Continue",

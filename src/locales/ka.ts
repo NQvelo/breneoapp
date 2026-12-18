@@ -475,7 +475,7 @@ export const ka = {
     textInterview: "ჩატი",
     videoInterview: "ვიდეო",
     interviewComingSoon: "მალე",
-    textChatTitle: "Breneo AI",
+    textChatTitle: "Neo",
     textChatPreparing: "კითხვები მზადდება…",
     textChatPlaceholder: "დაწერე პასუხი",
     textChatSend: "გაგზავნა",

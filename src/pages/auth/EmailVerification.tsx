@@ -152,7 +152,7 @@ const EmailVerification: React.FC = () => {
     e.preventDefault();
     if (!email) {
       toast.error("Email missing. Please register again.");
-      navigate("/auth/signup");
+      navigate("/ka/start");
       return;
     }
 

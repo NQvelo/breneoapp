@@ -16,8 +16,7 @@ import { API_ENDPOINTS } from "@/api/auth/endpoints";
 import { TokenManager } from "@/api/auth/tokenManager";
 import { getLocalizedPath, getLanguageFromPath } from "@/utils/localeUtils";
 import { AuthLoadingScreen } from "@/components/auth/AuthLoadingScreen";
-import { useTranslation } from "@/contexts/LanguageContext";
-import { DIRECT_REGISTER_KEY } from "@/onboarding/onboardingAnswers";
+import { useLanguage, useTranslation } from "@/contexts/LanguageContext";
 
 const SAVE_LOGIN_KEY = "saveLogin";
 const SAVED_EMAIL_KEY = "savedLoginEmail";
@@ -27,6 +26,7 @@ const savePasswordInitial = () =>
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const { setLanguage } = useLanguage();
   const { login, loading: authLoading, user } = useAuth();
   const t = useTranslation();
 
@@ -326,8 +326,8 @@ const LoginPage: React.FC = () => {
                   type="button"
                   className="text-primary hover:underline"
                   onClick={() => {
-                    sessionStorage.setItem(DIRECT_REGISTER_KEY, "1");
-                    navigate("/auth/signup");
+                    setLanguage("ka");
+                    navigate("/ka/start");
                   }}
                 >
                   {t.auth.signup}

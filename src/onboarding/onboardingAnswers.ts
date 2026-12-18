@@ -4,7 +4,6 @@ import { profileApi } from "@/api/profile";
 import { getIndustriesForPosition } from "@/services/industry/position_to_industry";
 
 export const ONBOARDING_STORAGE_KEY = "breneo.onboarding.v1";
-export const DIRECT_REGISTER_KEY = "breneo.signup.direct";
 export const ONBOARDING_SIGNUP_INTENT_KEY = "breneo.onboarding.signup-intent";
 export const ONBOARDING_PENDING_EMAIL_KEY = "breneo.onboarding.pending-email";
 

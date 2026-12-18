@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 
 export const BRENEO_AI_ANIMATION_SRC =
   "/lovable-uploads/breneo-ai-chat-animation.json";
+export const BRENEO_AI_ROTATE_ANIMATION_SRC =
+  "/lovable-uploads/breneo-ai-rotate.json";
 export const BRENEO_AI_IMAGE_SRC = "/lovable-uploads/breneo-ai-chat.png";
 
 export interface BreneoAiIllustrationProps {
@@ -11,6 +13,8 @@ export interface BreneoAiIllustrationProps {
   animated?: boolean;
   /** Apply the gentle floating keyframe animation from index.css (default true when animated). */
   floating?: boolean;
+  /** Override the Lottie JSON URL when animated. */
+  animationSrc?: string;
   /** Container size classes; defaults to `h-12 w-12`. */
   className?: string;
   /** Optional aria-label; when omitted, renders as decorative. */
@@ -25,6 +29,7 @@ export interface BreneoAiIllustrationProps {
 export const BreneoAiIllustration: React.FC<BreneoAiIllustrationProps> = ({
   animated = true,
   floating = true,
+  animationSrc = BRENEO_AI_ANIMATION_SRC,
   className,
   label,
 }) => {
@@ -58,7 +63,7 @@ export const BreneoAiIllustration: React.FC<BreneoAiIllustrationProps> = ({
         )}
       >
         <Lottie
-          src={BRENEO_AI_ANIMATION_SRC}
+          src={animationSrc}
           loop
           autoplay
           aria-hidden="true"

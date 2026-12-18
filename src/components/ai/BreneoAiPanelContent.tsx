@@ -21,7 +21,10 @@ import type {
   AiConversationSummary,
 } from "@/api/ai/breneoAiApi";
 import type { VoiceCallState } from "@/hooks/useBreneoAiChat";
-import { BreneoAiIllustration } from "./BreneoAiIllustration";
+import {
+  BRENEO_AI_ROTATE_ANIMATION_SRC,
+  BreneoAiIllustration,
+} from "./BreneoAiIllustration";
 import { BreneoAiMarkdown } from "./BreneoAiMarkdown";
 
 export type AiPanelView = "chat" | "voice" | "history";
@@ -370,6 +373,7 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
               <BreneoAiIllustration
                 animated
                 floating
+                animationSrc={BRENEO_AI_ROTATE_ANIMATION_SRC}
                 className="h-28 w-28"
                 label="Breneo AI"
               />
@@ -473,6 +477,7 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
                 <BreneoAiIllustration
                   animated
                   floating
+                  animationSrc={BRENEO_AI_ROTATE_ANIMATION_SRC}
                   className="h-24 w-24"
                   label="Breneo AI"
                 />

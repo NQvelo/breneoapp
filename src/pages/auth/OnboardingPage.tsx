@@ -5,7 +5,10 @@ import { AuthPageHeader } from "@/components/auth/AuthPageHeader";
 import { ArrowLeft, Briefcase, Clock } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useLanguage, useTranslation } from "@/contexts/LanguageContext";
-import { getLocalizedPath } from "@/utils/localeUtils";
+import {
+  getExplicitLanguageFromPath,
+  getLocalizedPath,
+} from "@/utils/localeUtils";
 import { cn } from "@/lib/utils";
 import { CompanyLogo } from "@/components/jobs/CompanyLogo";
 import { loadJobsForRoles, type PreviewJob } from "@/onboarding/onboardingJobs";
@@ -256,6 +259,7 @@ export default function OnboardingPage() {
   const startPath = getLocalizedPath("/start", language);
 
   React.useEffect(() => {
+    if (getExplicitLanguageFromPath(location.pathname)) return;
     if (location.pathname !== startPath) {
       navigate(
         { pathname: startPath, search: location.search, hash: location.hash },

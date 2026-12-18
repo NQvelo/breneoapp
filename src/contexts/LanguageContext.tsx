@@ -106,7 +106,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         if (
           !location.pathname.startsWith("/auth/") &&
           location.pathname !== "/auth" &&
-          location.pathname !== "/"
+          location.pathname !== "/" &&
+          !getExplicitLanguageFromPath(location.pathname)
         ) {
           const urlLang = getLanguageFromPath(location.pathname);
           if (urlLang !== language) {
