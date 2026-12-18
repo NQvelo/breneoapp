@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Download, RefreshCw } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { useTranslation } from "@/contexts/LanguageContext";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { usePwaUpdate } from "@/hooks/usePwaUpdate";
@@ -19,11 +20,28 @@ export function SettingsPwaAppCard({
   const { install, isInstalled, isInstalling, canInstall } = usePwaInstall();
   const { isUpdateAvailable, remoteVersion, applyUpdate } = usePwaUpdate();
   const [isUpdating, setIsUpdating] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState(0);
+
+  useEffect(() => {
+    if (!isUpdating) {
+      setUpdateProgress(0);
+      return;
+    }
+    setUpdateProgress(18);
+    const timer = window.setInterval(() => {
+      setUpdateProgress((prev) => {
+        if (prev >= 92) return prev;
+        return Math.min(92, prev + Math.max(4, Math.round((92 - prev) * 0.25)));
+      });
+    }, 180);
+    return () => window.clearInterval(timer);
+  }, [isUpdating]);
 
   const handleUpdate = async () => {
     setIsUpdating(true);
     try {
       await applyUpdate();
+      setUpdateProgress(100);
     } finally {
       setIsUpdating(false);
     }
@@ -57,22 +75,27 @@ export function SettingsPwaAppCard({
                 </p>
               </div>
 
-              <Button
-                onClick={() => void handleUpdate()}
-                disabled={isUpdating}
-                size="sm"
-                className="h-8 w-fit rounded-full bg-breneo-blue px-3 text-xs text-white hover:bg-breneo-blue/90"
-              >
-                <RefreshCw
-                  className={cn(
-                    "mr-1.5 h-3.5 w-3.5",
-                    isUpdating && "animate-spin",
-                  )}
-                />
-                {isUpdating
-                  ? t.settings.updateApp.updating
-                  : t.settings.updateApp.updateApp}
-              </Button>
+              {isUpdating ? (
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+                    <span>{t.settings.updateApp.updating}</span>
+                    <span>{updateProgress}%</span>
+                  </div>
+                  <Progress
+                    value={updateProgress}
+                    className="h-2 bg-breneo-blue/15"
+                  />
+                </div>
+              ) : (
+                <Button
+                  onClick={() => void handleUpdate()}
+                  size="sm"
+                  className="h-8 w-fit rounded-full bg-breneo-blue px-3 text-xs text-white hover:bg-breneo-blue/90"
+                >
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                  {t.settings.updateApp.updateApp}
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -113,18 +136,26 @@ export function SettingsPwaAppCard({
             </p>
           </div>
 
-          <Button
-            onClick={() => void handleUpdate()}
-            disabled={isUpdating}
-            className="mt-6 h-11 w-full rounded-full bg-breneo-blue text-white hover:bg-breneo-blue/90"
-          >
-            <RefreshCw
-              className={cn("mr-2 h-4 w-4", isUpdating && "animate-spin")}
-            />
-            {isUpdating
-              ? t.settings.updateApp.updating
-              : t.settings.updateApp.updateApp}
-          </Button>
+          {isUpdating ? (
+            <div className="mt-6 space-y-2">
+              <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+                <span>{t.settings.updateApp.updating}</span>
+                <span>{updateProgress}%</span>
+              </div>
+              <Progress
+                value={updateProgress}
+                className="h-2.5 bg-breneo-blue/15"
+              />
+            </div>
+          ) : (
+            <Button
+              onClick={() => void handleUpdate()}
+              className="mt-6 h-11 w-full rounded-full bg-breneo-blue text-white hover:bg-breneo-blue/90"
+            >
+              <RefreshCw className="mr-2 h-4 w-4" />
+              {t.settings.updateApp.updateApp}
+            </Button>
+          )}
         </div>
       </div>
     );

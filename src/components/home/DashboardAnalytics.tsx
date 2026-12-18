@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, ArrowUp, Eye, Mic } from "@/components/icons";
+import { Glass } from "glisse";
+import { useTheme } from "next-themes";
+import { ArrowRight, ArrowUp, Mic } from "@/components/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { BreneoAiIllustration } from "@/components/ai/BreneoAiIllustration";
@@ -41,9 +43,21 @@ interface DashboardAnalyticsProps {
 const sectionTitleClass =
   "text-base font-bold text-slate-900 dark:text-white";
 const dailyNewsCardClass =
-  "flex w-full min-w-0 flex-col justify-between gap-1.5 rounded-2xl bg-white/80 p-3 backdrop-blur-sm dark:bg-white/5 md:flex-1 md:gap-2 md:p-3.5";
+  "flex w-full min-w-0 flex-col justify-between gap-1.5 rounded-2xl p-3 md:flex-1 md:gap-2 md:p-3.5";
 const statusTileClass =
-  "flex flex-col items-start justify-center gap-0.5 rounded-2xl bg-white/80 px-3 py-2.5 backdrop-blur-sm dark:bg-white/5 md:gap-1 md:px-4 md:py-4";
+  "flex flex-col items-start justify-center gap-0.5 rounded-2xl px-3 py-2.5 md:gap-1 md:px-4 md:py-4";
+
+function useGlassProps() {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  return {
+    "data-theme": isDark ? "dark" : "light",
+    style: {
+      "--lg-glass": isDark ? "rgb(36 36 36 / 0.6)" : "rgb(255 255 255 / 0.6)",
+      ...(isDark ? {} : { boxShadow: "none" }),
+    } as React.CSSProperties,
+  };
+}
 
 function getDailyNewsStorageKey(
   dateKey: string,
@@ -211,6 +225,7 @@ const DailyNewsSection: React.FC<{
 }> = ({ userRole }) => {
   const { openAiWithPrompt } = useBreneoAi();
   const { language } = useLanguage();
+  const glassProps = useGlassProps();
   const aiLang: AiLanguage = language === "ka" ? "ka" : "en";
   const isKa = aiLang === "ka";
   const resolvedRole = (userRole || "").trim() || "career and technology";
@@ -282,40 +297,42 @@ const DailyNewsSection: React.FC<{
       </div>
 
       {loading ? (
-        <div className={dailyNewsCardClass}>
+        <Glass {...glassProps} className={dailyNewsCardClass}>
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="h-3.5 w-full" />
           <Skeleton className="h-3.5 w-full" />
           <Skeleton className="h-3.5 w-4/5" />
-        </div>
+        </Glass>
       ) : news ? (
         <motion.div
           key={`${news.date}-${news.language}-${news.role}`}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: "easeOut" }}
-          className={dailyNewsCardClass}
+          className="flex w-full flex-1"
         >
-          {news.headline ? (
-            <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-              {news.headline}
-            </h4>
-          ) : null}
-          <p className="line-clamp-2 text-sm leading-snug text-slate-700 dark:text-slate-200 sm:line-clamp-3 sm:leading-relaxed">
-            {news.summary}
-          </p>
-          <div className="pt-0.5">
-            <button
-              type="button"
-              onClick={handleSeeMore}
-              className="text-sm font-semibold text-breneo-blue transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:underline"
-            >
-              {isKa ? "მეტის ნახვა" : "See more"}
-            </button>
-          </div>
+          <Glass {...glassProps} className={dailyNewsCardClass}>
+            {news.headline ? (
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                {news.headline}
+              </h4>
+            ) : null}
+            <p className="line-clamp-2 text-sm leading-snug text-slate-700 dark:text-slate-200 sm:line-clamp-3 sm:leading-relaxed">
+              {news.summary}
+            </p>
+            <div className="pt-0.5">
+              <button
+                type="button"
+                onClick={handleSeeMore}
+                className="text-sm font-semibold text-breneo-blue transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:underline"
+              >
+                {isKa ? "მეტის ნახვა" : "See more"}
+              </button>
+            </div>
+          </Glass>
         </motion.div>
       ) : (
-        <div className={dailyNewsCardClass}>
+        <Glass {...glassProps} className={dailyNewsCardClass}>
           <p className="text-sm text-slate-600 dark:text-slate-300">
             {error
               ? isKa
@@ -325,7 +342,7 @@ const DailyNewsSection: React.FC<{
                 ? "დღეს სიახლეები არ არის."
                 : "No news available right now."}
           </p>
-        </div>
+        </Glass>
       )}
     </motion.div>
   );
@@ -338,6 +355,7 @@ const ApplicationStatusSection: React.FC<{
   profileViewsLoading?: boolean;
 }> = ({ stats, isLoading, profileViewsCount = 0, profileViewsLoading }) => {
   const { language } = useLanguage();
+  const glassProps = useGlassProps();
   const isKa = language === "ka";
   const resolvedStats: ApplicationStats = stats ?? {
     applied: 0,
@@ -376,7 +394,7 @@ const ApplicationStatusSection: React.FC<{
 
       <div className="grid grid-cols-3 gap-2.5 md:flex-1">
         {metrics.map(({ label, value }) => (
-          <div key={label} className={cn(statusTileClass)}>
+          <Glass key={label} {...glassProps} className={cn(statusTileClass)}>
             {isLoading ? (
               <Skeleton className="h-7 w-8" />
             ) : (
@@ -387,28 +405,27 @@ const ApplicationStatusSection: React.FC<{
             <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
               {label}
             </span>
-          </div>
+          </Glass>
         ))}
       </div>
 
-      <Link
-        to="/cv-views"
-        className="mt-2 flex items-center justify-between gap-3 rounded-2xl bg-white/80 px-3.5 py-2.5 backdrop-blur-sm transition-colors hover:bg-white dark:bg-white/5 dark:hover:bg-white/10 md:mt-2.5 md:px-4 md:py-3"
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Eye className="h-4 w-4 shrink-0 text-breneo-blue" />
+      <Link to="/cv-views" className="mt-2 block md:mt-2.5">
+        <Glass
+          {...glassProps}
+          className="flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 transition-opacity hover:opacity-90 md:px-4 md:py-3"
+        >
           <span className="truncate text-sm font-medium text-slate-700 dark:text-slate-200">
             {isKa ? "პროფილის ნახვები" : "Profile views"}
           </span>
-        </div>
-        {profileViewsLoading ? (
-          <Skeleton className="h-5 w-8" />
-        ) : (
-          <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
-            {profileViewsCount}
-            <ArrowRight className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-          </span>
-        )}
+          {profileViewsLoading ? (
+            <Skeleton className="h-5 w-8" />
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
+              {profileViewsCount}
+              <ArrowRight className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+            </span>
+          )}
+        </Glass>
       </Link>
     </motion.div>
   );
