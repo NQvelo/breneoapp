@@ -24,12 +24,13 @@ import {
   DrawerClose,
 } from "@/components/ui/drawer";
 import { useAuth } from "@/contexts/AuthContext";
-import { useTranslation } from "@/contexts/LanguageContext";
+import { useLanguage, useTranslation } from "@/contexts/LanguageContext";
 import { useMobile } from "@/hooks/use-mobile";
 import {
   Bookmark,
   MoreVertical,
   ChevronRight,
+  ChevronDown,
   Clock,
   ChevronLeft,
   GraduationCap,
@@ -264,11 +265,13 @@ const UserHome = () => {
   const queryClient = useQueryClient();
   const isMobile = useMobile();
   const t = useTranslation();
+  const { language } = useLanguage();
   const [userTopSkills, setUserTopSkills] = useState<string[]>([]);
   const [userHardSkills, setUserHardSkills] = useState<string[]>([]); // Only tech/hard skills
   const [userFinalRole, setUserFinalRole] = useState<string>("");
   const [loadingSkills, setLoadingSkills] = useState(true);
   const georgiaJobsScrollRef = useRef<HTMLDivElement>(null);
+  const jobsSectionRef = useRef<HTMLDivElement>(null);
   const jobsScrollRef = useRef<HTMLDivElement>(null);
   const coursesScrollRef = useRef<HTMLDivElement>(null);
   const extractSavedIds = (items: unknown, idKeys: string[]): string[] => {
@@ -973,12 +976,12 @@ const UserHome = () => {
         {/* Soft airy sky/blue mesh gradient from top until end of Daily News */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-x-2 top-0 bottom-0 -z-10 overflow-hidden bg-[radial-gradient(ellipse_55%_65%_at_12%_28%,rgba(125,232,255,0.28)_0%,transparent_72%),radial-gradient(ellipse_60%_70%_at_50%_30%,rgba(123,156,255,0.24)_0%,transparent_72%),radial-gradient(ellipse_50%_65%_at_88%_28%,rgba(130,196,255,0.25)_0%,transparent_72%),linear-gradient(180deg,transparent_0%,rgba(147,197,253,0.14)_25%,rgba(191,219,254,0.07)_65%,transparent_100%)] [mask-image:linear-gradient(180deg,transparent_0%,black_24%,black_78%,transparent_100%)] md:-inset-x-6 md:[mask-image:linear-gradient(180deg,transparent_0%,black_24%,black_78%,transparent_100%),linear-gradient(90deg,transparent_0%,black_18%,black_82%,transparent_100%)] md:[mask-composite:intersect] md:[-webkit-mask-composite:source-in] dark:bg-[radial-gradient(ellipse_55%_65%_at_12%_28%,rgba(46,185,209,0.12)_0%,transparent_72%),radial-gradient(ellipse_60%_70%_at_50%_30%,rgba(93,120,255,0.15)_0%,transparent_72%),radial-gradient(ellipse_50%_65%_at_88%_28%,rgba(56,189,248,0.11)_0%,transparent_72%),linear-gradient(180deg,transparent_0%,rgba(93,120,255,0.08)_25%,rgba(46,185,209,0.03)_65%,transparent_100%)]"
+          className="pointer-events-none absolute -inset-x-2 top-0 bottom-0 -z-10 overflow-hidden bg-[radial-gradient(ellipse_95%_85%_at_12%_35%,rgba(125,232,255,0.32)_0%,transparent_80%),radial-gradient(ellipse_100%_90%_at_50%_45%,rgba(123,156,255,0.28)_0%,transparent_82%),radial-gradient(ellipse_95%_85%_at_88%_35%,rgba(130,196,255,0.3)_0%,transparent_80%),linear-gradient(180deg,transparent_0%,rgba(147,197,253,0.16)_20%,rgba(191,219,254,0.1)_75%,transparent_100%)] [mask-image:linear-gradient(180deg,transparent_0%,black_14%,black_88%,transparent_100%)] md:-inset-x-6 md:bg-[radial-gradient(ellipse_55%_65%_at_12%_28%,rgba(125,232,255,0.28)_0%,transparent_72%),radial-gradient(ellipse_60%_70%_at_50%_30%,rgba(123,156,255,0.24)_0%,transparent_72%),radial-gradient(ellipse_50%_65%_at_88%_28%,rgba(130,196,255,0.25)_0%,transparent_72%),linear-gradient(180deg,transparent_0%,rgba(147,197,253,0.14)_25%,rgba(191,219,254,0.07)_65%,transparent_100%)] md:[mask-image:linear-gradient(180deg,transparent_0%,black_24%,black_78%,transparent_100%),linear-gradient(90deg,transparent_0%,black_18%,black_82%,transparent_100%)] md:[mask-composite:intersect] md:[-webkit-mask-composite:source-in] dark:bg-[radial-gradient(ellipse_95%_85%_at_12%_35%,rgba(46,185,209,0.16)_0%,transparent_80%),radial-gradient(ellipse_100%_90%_at_50%_45%,rgba(93,120,255,0.2)_0%,transparent_82%),radial-gradient(ellipse_95%_85%_at_88%_35%,rgba(56,189,248,0.15)_0%,transparent_80%),linear-gradient(180deg,transparent_0%,rgba(93,120,255,0.1)_20%,rgba(46,185,209,0.05)_75%,transparent_100%)] md:dark:bg-[radial-gradient(ellipse_55%_65%_at_12%_28%,rgba(46,185,209,0.12)_0%,transparent_72%),radial-gradient(ellipse_60%_70%_at_50%_30%,rgba(93,120,255,0.15)_0%,transparent_72%),radial-gradient(ellipse_50%_65%_at_88%_28%,rgba(56,189,248,0.11)_0%,transparent_72%),linear-gradient(180deg,transparent_0%,rgba(93,120,255,0.08)_25%,rgba(46,185,209,0.03)_65%,transparent_100%)]"
         />
 
         {/* Mobile Welcome Message */}
         {isMobile && !isCheckingProfile && !showProfileWelcome && (
-          <div className="mb-3 px-3 md:hidden">
+          <div className="mt-3 mb-3 px-3 md:hidden">
             <h1 className="text-lg font-semibold text-foreground sm:text-xl">
               {t.auth.welcome},{" "}
               <span className="font-bold">
@@ -1001,9 +1004,36 @@ const UserHome = () => {
             />
           )}
         </div>
+
+        {/* Mobile scroll-down indicator */}
+        <div className="mt-auto flex justify-center pb-7 pt-1 md:hidden">
+          <motion.button
+            type="button"
+            onClick={() =>
+              jobsSectionRef.current?.scrollIntoView({
+                behavior: "smooth",
+                block: "start",
+              })
+            }
+            aria-label={language === "ka" ? "ჩამოსქროლე" : "Scroll down"}
+            animate={{ y: [0, 5, 0] }}
+            transition={{
+              duration: 1.6,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+            className="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+          >
+            <span>{language === "ka" ? "ჩამოსქროლე" : "Scroll down"}</span>
+            <ChevronDown className="h-4 w-4" />
+          </motion.button>
+        </div>
       </div>
 
-      <div className="max-w-7xl mx-auto snap-start snap-always scroll-mt-[68px] pb-20 md:pb-6 px-2 sm:px-6 lg:px-8">
+      <div
+        ref={jobsSectionRef}
+        className="max-w-7xl mx-auto snap-start snap-always scroll-mt-[68px] pb-20 md:pb-6 px-2 sm:px-6 lg:px-8"
+      >
         <div className="space-y-6">
           {/* Main Content - Top Jobs and Courses */}
           <motion.div

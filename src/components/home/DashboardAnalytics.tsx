@@ -393,7 +393,7 @@ const ApplicationStatusSection: React.FC<{
 
       <Link
         to="/cv-views"
-        className="flex items-center justify-between gap-3 rounded-2xl bg-white/80 px-3.5 py-2.5 backdrop-blur-sm transition-colors hover:bg-white dark:bg-white/5 dark:hover:bg-white/10 md:px-4 md:py-3"
+        className="mt-2 flex items-center justify-between gap-3 rounded-2xl bg-white/80 px-3.5 py-2.5 backdrop-blur-sm transition-colors hover:bg-white dark:bg-white/5 dark:hover:bg-white/10 md:mt-2.5 md:px-4 md:py-3"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <Eye className="h-4 w-4 shrink-0 text-breneo-blue" />
