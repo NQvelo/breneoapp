@@ -356,7 +356,7 @@ export function ProfileJobManagementView() {
                           ) : null}
                           {job.employerViewedCv ? (
                             <span className={cn("rounded-[10px] px-2.5 py-1 text-xs font-medium", column.chip)}>
-                              CV view: {Math.max(job.employerCvViewCount ?? 1, 1)}
+                              Profile view: {Math.max(job.employerCvViewCount ?? 1, 1)}
                             </span>
                           ) : null}
                         </div>

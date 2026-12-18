@@ -34,7 +34,7 @@ export function CvViewNotificationsSection({
       void queryClient.invalidateQueries({ queryKey: MY_APPLICATIONS_QUERY_KEY });
     },
     onError: () => {
-      toast.error("Could not acknowledge CV view.");
+      toast.error("Could not acknowledge profile view.");
     },
   });
 
@@ -42,7 +42,7 @@ export function CvViewNotificationsSection({
     return (
       <div className="flex items-center gap-2 px-4 py-6 text-sm text-muted-foreground border-b border-gray-200">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Loading CV view updates…
+        Loading profile view updates…
       </div>
     );
   }
@@ -71,7 +71,7 @@ export function CvViewNotificationsSection({
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap justify-between gap-2 items-start">
                 <h4 className="font-medium text-gray-900">
-                  Employer viewed your CV
+                  Employer viewed your profile
                 </h4>
                 {when ? (
                   <span className="text-xs text-muted-foreground shrink-0">

@@ -43,6 +43,16 @@ export interface AiErrorPayload {
   message?: string;
 }
 
+export interface DailyNewsItem {
+  date: string;
+  role: string;
+  language: AiLanguage;
+  headline: string;
+  summary: string;
+  fullArticle: string;
+  cached?: boolean;
+}
+
 export class AiApiError extends Error {
   status: number;
   code?: string;
@@ -634,5 +644,123 @@ export const breneoAiApi = {
           ? data.audio_mime_type
           : "audio/mpeg",
     };
+  },
+
+  async getDailyNews(params: {
+    role: string;
+    language: AiLanguage;
+  }): Promise<DailyNewsItem> {
+    const today = new Date().toISOString().slice(0, 10);
+    const cleanRole = params.role.trim() || "career and technology";
+
+    // Try dedicated /api/ai/daily-news endpoint first (e.g. local BFF proxy).
+    try {
+      const res = await aiFetch("/api/ai/daily-news", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          role: cleanRole,
+          language: params.language,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as Record<string, unknown>;
+        const summary = String(data.summary ?? "").trim();
+        if (summary) {
+          return {
+            date: String(data.date ?? today),
+            role: String(data.role ?? cleanRole),
+            language: data.language === "ka" ? "ka" : "en",
+            headline: String(data.headline ?? "").trim(),
+            summary,
+            fullArticle: String(data.fullArticle ?? summary).trim(),
+            cached: Boolean(data.cached),
+          };
+        }
+      }
+    } catch {
+      // Fall through to the existing Breneo AI chat endpoint below.
+    }
+
+    // Fallback: use the existing Breneo AI chat endpoint (Groq-backed)
+    // and clean up the temporary conversation so chat history stays tidy.
+    const langLabel = params.language === "ka" ? "Georgian" : "English";
+    const prompt = [
+      `Today is ${today}. Write a concise daily industry news briefing for someone working as: ${cleanRole}.`,
+      `Focus on current, practical trends, tools, skills, or market shifts in this field.`,
+      `Do NOT invent fake breaking-news dates, fake statistics, or fake URLs.`,
+      `Respond strictly as a JSON object with keys: "headline" (max 12 words), "summary" (3-4 concise sentences for a 5-line preview), and "fullArticle" (2-3 short paragraphs with key takeaways).`,
+      `Write all values in ${langLabel}.`,
+    ].join("\n");
+
+    let tempConversationId: string | null = null;
+    try {
+      const conv = await breneoAiApi.createConversation(
+        params.language,
+        "Daily News",
+      );
+      tempConversationId = conv.id;
+      const result = await breneoAiApi.sendMessageStream({
+        conversationId: conv.id,
+        content: prompt,
+        inputMode: "text",
+        stream: false,
+      });
+      const rawContent = String(result.message?.content ?? "").trim();
+      let parsed: Record<string, unknown> | null = null;
+      try {
+        parsed = JSON.parse(rawContent) as Record<string, unknown>;
+      } catch {
+        const start = rawContent.indexOf("{");
+        const end = rawContent.lastIndexOf("}");
+        if (start !== -1 && end > start) {
+          try {
+            parsed = JSON.parse(
+              rawContent.slice(start, end + 1),
+            ) as Record<string, unknown>;
+          } catch {
+            parsed = null;
+          }
+        }
+      }
+
+      const headline =
+        typeof parsed?.headline === "string" && parsed.headline.trim()
+          ? parsed.headline.trim()
+          : params.language === "ka"
+            ? `დღის სიახლეები: ${cleanRole}`
+            : `Daily News: ${cleanRole}`;
+      const summary =
+        typeof parsed?.summary === "string" && parsed.summary.trim()
+          ? parsed.summary.trim()
+          : rawContent;
+      const fullArticle =
+        typeof parsed?.fullArticle === "string" && parsed.fullArticle.trim()
+          ? parsed.fullArticle.trim()
+          : summary;
+
+      if (!summary) {
+        throw new Error("Empty daily news response");
+      }
+
+      return {
+        date: today,
+        role: cleanRole,
+        language: params.language,
+        headline,
+        summary,
+        fullArticle,
+        cached: false,
+      };
+    } finally {
+      if (tempConversationId) {
+        void breneoAiApi
+          .deleteConversation(tempConversationId)
+          .catch(() => undefined);
+      }
+    }
   },
 };

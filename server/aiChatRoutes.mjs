@@ -15,7 +15,34 @@ import crypto from "node:crypto";
 
 const DATA_DIR = path.resolve(process.cwd(), ".data");
 const STORE_PATH = path.join(DATA_DIR, "ai_conversations.json");
+const DAILY_NEWS_CACHE_PATH = path.join(DATA_DIR, "daily_news_cache.json");
 const VOICE_MAX_BYTES = 20 * 1024 * 1024;
+
+function loadDailyNewsCache() {
+  try {
+    if (!fs.existsSync(DAILY_NEWS_CACHE_PATH)) return {};
+    const raw = fs.readFileSync(DAILY_NEWS_CACHE_PATH, "utf8");
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveDailyNewsCache(cache) {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(
+      DAILY_NEWS_CACHE_PATH,
+      JSON.stringify(cache, null, 2),
+      "utf8",
+    );
+  } catch (err) {
+    console.error("[ai-routes] failed to save daily news cache:", err);
+  }
+}
 
 const DEFAULT_SYSTEM_PROMPT =
   "You are Breneo AI, a helpful, concise, and encouraging career, learning, and job-search assistant for the Breneo platform. Help users explore careers, improve their CVs, prepare for interviews, discover courses, and understand job matches. Respond in the user's language (English or Georgian) unless asked otherwise.";
@@ -434,6 +461,145 @@ export function registerAiChatRoutes(app, deps) {
     } catch (err) {
       console.error("[ai-routes] transcribe failed:", err);
       return res.status(500).json({ detail: "Transcription failed" });
+    }
+  });
+
+  app.post("/api/ai/daily-news", async (req, res) => {
+    const ctx = await deps.requireUserAuth(req, res);
+    if (!ctx) return;
+
+    const raw =
+      req.body && typeof req.body === "object" && !Array.isArray(req.body)
+        ? req.body
+        : {};
+    const role = String(raw.role || "").trim() || "career and technology";
+    const language = raw.language === "ka" ? "ka" : "en";
+    const dateKey = new Date().toISOString().slice(0, 10);
+    const cacheKey = `${dateKey}|${language}|${role.toLowerCase()}`;
+
+    const cache = loadDailyNewsCache();
+    if (cache[cacheKey]) {
+      return res.json({ ...cache[cacheKey], cached: true });
+    }
+
+    const key = groqApiKey();
+    if (!key) {
+      return res.status(503).json({
+        detail: "GROQ_API_KEY is not configured on the server.",
+      });
+    }
+
+    const langLabel = language === "ka" ? "Georgian" : "English";
+    const systemPrompt =
+      `You are Breneo AI, a concise career & industry news curator. ` +
+      `Given a user's professional role and today's date (${dateKey}), write a short, practical daily news briefing about important current trends, tools, skills, or market shifts in that field. ` +
+      `Do NOT invent fake breaking-news dates, fake statistics, or fake URLs. Focus on real, relevant industry developments and practical takeaways. ` +
+      `Respond strictly as a JSON object with keys: "headline" (string, max 12 words), "summary" (string, concise 3-4 sentences suitable for a 5-line preview), and "fullArticle" (string, 2-3 short paragraphs with concrete takeaways). ` +
+      `Write all values in ${langLabel}.`;
+
+    try {
+      const requestGroq = (modelId) =>
+        fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${key}`,
+          },
+          body: JSON.stringify({
+            model: modelId,
+            messages: [
+              { role: "system", content: systemPrompt },
+              {
+                role: "user",
+                content: `Role: ${role}\nDate: ${dateKey}\nLanguage: ${langLabel}`,
+              },
+            ],
+            temperature: 0.6,
+            max_tokens: 700,
+            response_format: { type: "json_object" },
+          }),
+        });
+
+      const primaryModel = cachedAvailableChatModel || groqModel();
+      let upstream = await requestGroq(primaryModel);
+
+      if (!upstream.ok) {
+        const errText = await upstream.text();
+        if (errText.includes("model_not_found")) {
+          const fallbackModel = await resolveFallbackChatModel(
+            key,
+            primaryModel,
+          );
+          if (fallbackModel) {
+            upstream = await requestGroq(fallbackModel);
+          } else {
+            return res
+              .status(upstream.status >= 400 ? upstream.status : 502)
+              .json({ detail: errText || "Groq request failed" });
+          }
+        } else {
+          return res
+            .status(upstream.status >= 400 ? upstream.status : 502)
+            .json({ detail: errText || "Groq request failed" });
+        }
+      }
+
+      if (!upstream.ok) {
+        const errText = await upstream.text();
+        return res
+          .status(upstream.status >= 400 ? upstream.status : 502)
+          .json({ detail: errText || "Groq request failed" });
+      }
+
+      const data = await upstream.json();
+      const rawContent = String(
+        data?.choices?.[0]?.message?.content || "",
+      ).trim();
+
+      let parsed = null;
+      try {
+        parsed = JSON.parse(rawContent);
+      } catch {
+        const start = rawContent.indexOf("{");
+        const end = rawContent.lastIndexOf("}");
+        if (start !== -1 && end > start) {
+          parsed = JSON.parse(rawContent.slice(start, end + 1));
+        }
+      }
+
+      const headline = String(parsed?.headline || "").trim();
+      const summary = String(parsed?.summary || rawContent || "").trim();
+      const fullArticle = String(parsed?.fullArticle || summary).trim();
+
+      const entry = {
+        date: dateKey,
+        role,
+        language,
+        headline:
+          headline ||
+          (language === "ka"
+            ? `დღის სიახლეები: ${role}`
+            : `Daily News: ${role}`),
+        summary,
+        fullArticle,
+      };
+
+      // Prune entries older than 7 days to keep cache small
+      const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+      for (const k of Object.keys(cache)) {
+        if (k.slice(0, 10) < cutoff) {
+          delete cache[k];
+        }
+      }
+      cache[cacheKey] = entry;
+      saveDailyNewsCache(cache);
+
+      return res.json({ ...entry, cached: false });
+    } catch (err) {
+      console.error("[ai-routes] daily-news failed:", err);
+      return res.status(500).json({ detail: "Failed to generate daily news" });
     }
   });
 }

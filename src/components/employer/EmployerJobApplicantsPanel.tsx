@@ -268,7 +268,7 @@ function ApplicantListItem({
                       className="rounded-[8px] px-2 py-0 text-[11px] font-medium border-0 bg-breneo-blue/10 text-breneo-blue"
                     >
                       <Eye className="h-3 w-3 mr-1 inline" />
-                      CV viewed
+                      Profile viewed
                     </Badge>
                   ) : null}
                   {employerViewedCv && !cvViewedByMe ? (
@@ -276,7 +276,7 @@ function ApplicantListItem({
                       variant="secondary"
                       className="rounded-[8px] px-2 py-0 text-[11px] font-medium border-0 bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
                     >
-                      CV viewed by team
+                      Profile viewed by team
                     </Badge>
                   ) : null}
                 </div>

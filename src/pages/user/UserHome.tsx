@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -59,10 +60,14 @@ import {
 import { DashboardProfileWelcome } from "@/components/home/DashboardProfileWelcome";
 import {
   MY_APPLICATIONS_QUERY_KEY,
-  useMyApplicationCounts,
+  useMyApplications,
   useMySavedApplications,
 } from "@/hooks/useMyApplications";
-import { toggleSavedJob } from "@/api/jobs/jobApplicationsApi";
+import { useMyCvViews } from "@/hooks/useMyCvViews";
+import {
+  jobIdFromApplication,
+  toggleSavedJob,
+} from "@/api/jobs/jobApplicationsApi";
 import { useNeedsProfileForMatching } from "@/hooks/useNeedsProfileForMatching";
 import { JobListingMetaBadges } from "@/components/jobs/JobListingMetaBadges";
 import { createAcademySlug } from "@/utils/academyUtils";
@@ -261,6 +266,7 @@ const UserHome = () => {
   const t = useTranslation();
   const [userTopSkills, setUserTopSkills] = useState<string[]>([]);
   const [userHardSkills, setUserHardSkills] = useState<string[]>([]); // Only tech/hard skills
+  const [userFinalRole, setUserFinalRole] = useState<string>("");
   const [loadingSkills, setLoadingSkills] = useState(true);
   const georgiaJobsScrollRef = useRef<HTMLDivElement>(null);
   const jobsScrollRef = useRef<HTMLDivElement>(null);
@@ -290,6 +296,16 @@ const UserHome = () => {
     user?.id,
   );
   const showMatchedJobs = !!user && !isCheckingProfile && !showProfileWelcome;
+
+  useEffect(() => {
+    const mainEl = document.querySelector<HTMLElement>("[data-dashboard-main]");
+    if (!mainEl) return;
+    const classes = ["snap-y", "snap-mandatory", "scroll-smooth", "md:snap-none"];
+    mainEl.classList.add(...classes);
+    return () => {
+      mainEl.classList.remove(...classes);
+    };
+  }, []);
 
   // Fetch user's top skills from skill test results
   useEffect(() => {
@@ -323,6 +339,12 @@ const UserHome = () => {
             skillTestData &&
             (skillTestData.final_role || skillTestData.skills_json)
           ) {
+            if (
+              typeof skillTestData.final_role === "string" &&
+              skillTestData.final_role.trim()
+            ) {
+              setUserFinalRole(skillTestData.final_role.trim());
+            }
             // Extract skills from skills_json
             const skillsJson = skillTestData.skills_json || {};
             const techSkills = Object.keys(skillsJson.tech || {});
@@ -579,14 +601,49 @@ const UserHome = () => {
     };
   }, [georgianJobs, worldwideJobs, savedJobs]);
 
-  const { data: applicationCounts, isLoading: applicationsLoading } =
-    useMyApplicationCounts(!!user);
+  const { data: myApplicationsData, isLoading: applicationsLoading } =
+    useMyApplications(!!user);
+  const { data: myCvViews = [], isLoading: cvViewsLoading } =
+    useMyCvViews(!!user);
 
-  const applicationStats: ApplicationStats = {
-    applied: applicationCounts?.applied ?? 0,
-    inReview: applicationCounts?.viewedByEmployer ?? 0,
-    interviews: applicationCounts?.interviews ?? 0,
-  };
+  const applicationStats: ApplicationStats = useMemo(() => {
+    const apps = myApplicationsData?.applications ?? [];
+    return {
+      applied: apps.filter((app) => app.status === "applied").length,
+      inReview: apps.filter((app) => app.status === "in_review").length,
+      interviews: apps.filter((app) => app.status === "interview").length,
+    };
+  }, [myApplicationsData]);
+
+  const profileViewsCount = useMemo(() => {
+    const seenJobIds = new Set<string>();
+    let total = 0;
+
+    for (const view of myCvViews) {
+      const jobId = view.job_id != null ? String(view.job_id).trim() : "";
+      if (jobId) seenJobIds.add(jobId);
+      const count =
+        typeof view.view_count === "number" && view.view_count > 0
+          ? view.view_count
+          : 1;
+      total += count;
+    }
+
+    for (const app of myApplicationsData?.applications ?? []) {
+      if (app.employer_viewed_cv !== true) continue;
+      const jobId = jobIdFromApplication(app);
+      if (!jobId || seenJobIds.has(jobId)) continue;
+      seenJobIds.add(jobId);
+      const count =
+        typeof app.employer_cv_view_count === "number" &&
+        app.employer_cv_view_count > 0
+          ? app.employer_cv_view_count
+          : 1;
+      total += count;
+    }
+
+    return total;
+  }, [myApplicationsData?.applications, myCvViews]);
 
   const dailyPickJob: DailyPickJob | null = useMemo(() => {
     const candidates = [
@@ -912,31 +969,50 @@ const UserHome = () => {
 
   return (
     <DashboardLayout>
-      {/* Mobile Welcome Message */}
-      {isMobile && !isCheckingProfile && !showProfileWelcome && (
-        <div className="mb-4 px-4 md:hidden">
-          <h1 className="text-xl font-semibold text-foreground">
-            {t.auth.welcome},{" "}
-            <span className="font-bold">
-              {user?.first_name || user?.email?.split("@")[0] || "User"}
-            </span>
-            ! 👋🏻
-          </h1>
-        </div>
-      )}
-      <div className="max-w-7xl mx-auto pt-2 pb-20 md:pb-6 px-2 sm:px-6 lg:px-8">
-        <div className="space-y-6">
+      <div className="relative isolate -mt-6 flex min-h-[calc(100dvh-6.5rem)] snap-start snap-always scroll-mt-[68px] flex-col pt-6 md:block md:min-h-0">
+        {/* Soft airy sky/blue mesh gradient from top until end of Daily News */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-x-2 top-0 bottom-0 -z-10 overflow-hidden bg-[radial-gradient(ellipse_55%_65%_at_12%_28%,rgba(125,232,255,0.28)_0%,transparent_72%),radial-gradient(ellipse_60%_70%_at_50%_30%,rgba(123,156,255,0.24)_0%,transparent_72%),radial-gradient(ellipse_50%_65%_at_88%_28%,rgba(130,196,255,0.25)_0%,transparent_72%),linear-gradient(180deg,transparent_0%,rgba(147,197,253,0.14)_25%,rgba(191,219,254,0.07)_65%,transparent_100%)] [mask-image:linear-gradient(180deg,transparent_0%,black_24%,black_78%,transparent_100%)] md:-inset-x-6 md:[mask-image:linear-gradient(180deg,transparent_0%,black_24%,black_78%,transparent_100%),linear-gradient(90deg,transparent_0%,black_18%,black_82%,transparent_100%)] md:[mask-composite:intersect] md:[-webkit-mask-composite:source-in] dark:bg-[radial-gradient(ellipse_55%_65%_at_12%_28%,rgba(46,185,209,0.12)_0%,transparent_72%),radial-gradient(ellipse_60%_70%_at_50%_30%,rgba(93,120,255,0.15)_0%,transparent_72%),radial-gradient(ellipse_50%_65%_at_88%_28%,rgba(56,189,248,0.11)_0%,transparent_72%),linear-gradient(180deg,transparent_0%,rgba(93,120,255,0.08)_25%,rgba(46,185,209,0.03)_65%,transparent_100%)]"
+        />
+
+        {/* Mobile Welcome Message */}
+        {isMobile && !isCheckingProfile && !showProfileWelcome && (
+          <div className="mb-4 px-4 md:hidden">
+            <h1 className="text-xl font-semibold text-foreground">
+              {t.auth.welcome},{" "}
+              <span className="font-bold">
+                {user?.first_name || user?.email?.split("@")[0] || "User"}
+              </span>
+              ! 👋🏻
+            </h1>
+          </div>
+        )}
+        <div className="max-w-7xl mx-auto pt-2 px-2 sm:px-6 lg:px-8">
           {!isCheckingProfile && !showProfileWelcome && (
             <DashboardAnalytics
               applicationStats={applicationStats}
               applicationStatsLoading={applicationsLoading}
+              profileViewsCount={profileViewsCount}
+              profileViewsLoading={cvViewsLoading && applicationsLoading}
               dailyPick={dailyPickJob}
               dailyPickLoading={georgianJobsLoading && worldwideJobsLoading}
+              userRole={userFinalRole || undefined}
             />
           )}
+        </div>
+      </div>
 
+      <div className="max-w-7xl mx-auto snap-start snap-always scroll-mt-[68px] pb-20 md:pb-6 px-2 sm:px-6 lg:px-8">
+        <div className="space-y-6">
           {/* Main Content - Top Jobs and Courses */}
-          <div className="space-y-6 pt-6 md:pt-8">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.06 }}
+            transition={{ duration: 0.45, ease: "easeOut" }}
+            className="space-y-6 pt-6 md:pt-8"
+          >
             {isCheckingProfile ? (
               <div className="space-y-4">
                 <Skeleton className="h-7 w-56" />
@@ -1148,7 +1224,7 @@ const UserHome = () => {
               )}
               </div>
             ) : null}
-          </div>
+          </motion.div>
         </div>
       </div>
     </DashboardLayout>

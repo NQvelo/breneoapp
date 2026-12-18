@@ -287,10 +287,10 @@ export default function OnboardingPage() {
     if (draft.step === 0) return draft.intent != null;
     if (draft.step === 1) return draft.situation != null;
     if (draft.step === 2) return true;
-    if (draft.step === 3) return true;
-    if (draft.step === 4) return draft.roleCategories.length > 0;
-    if (draft.step === 5) return draft.roles.length > 0;
-    if (draft.step === 6) return draft.location.length > 0;
+    if (draft.step === 3) return draft.roleCategories.length > 0;
+    if (draft.step === 4) return draft.roles.length > 0;
+    if (draft.step === 5) return draft.location.length > 0;
+    if (draft.step === 6) return true;
     if (draft.step === 7) return draft.experience != null;
     if (draft.step === 8) return draft.help.length > 0;
     if (draft.step === SEARCH_STEP) return previewReady;
@@ -504,18 +504,6 @@ export default function OnboardingPage() {
 
             {draft.step === 2 ? (
               <Step
-                title={t.onboarding.chartTitle}
-                subtitle={t.onboarding.chartSubtitle}
-              >
-                <MatchChart />
-                <p className="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                  {t.onboarding.chartNote}
-                </p>
-              </Step>
-            ) : null}
-
-            {draft.step === 3 ? (
-              <Step
                 title={t.onboarding.whyTitle}
                 subtitle={t.onboarding.whySubtitle}
               >
@@ -526,7 +514,7 @@ export default function OnboardingPage() {
               </Step>
             ) : null}
 
-            {draft.step === 4 ? (
+            {draft.step === 3 ? (
               <Step
                 title={t.onboarding.rolesTitle}
                 subtitle={t.onboarding.rolesSubtitle}
@@ -554,7 +542,7 @@ export default function OnboardingPage() {
               </Step>
             ) : null}
 
-            {draft.step === 5 ? (
+            {draft.step === 4 ? (
               <Step
                 title={t.onboarding.subrolesTitle}
                 subtitle={t.onboarding.subrolesSubtitle}
@@ -602,7 +590,7 @@ export default function OnboardingPage() {
               </Step>
             ) : null}
 
-            {draft.step === 6 ? (
+            {draft.step === 5 ? (
               <Step
                 title={t.onboarding.locationTitle}
                 subtitle={t.onboarding.locationSubtitle}
@@ -617,6 +605,18 @@ export default function OnboardingPage() {
                     />
                   ))}
                 </div>
+              </Step>
+            ) : null}
+
+            {draft.step === 6 ? (
+              <Step
+                title={t.onboarding.chartTitle}
+                subtitle={t.onboarding.chartSubtitle}
+              >
+                <MatchChart />
+                <p className="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  {t.onboarding.chartNote}
+                </p>
               </Step>
             ) : null}
 

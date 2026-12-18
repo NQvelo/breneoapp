@@ -11,7 +11,15 @@ import {
 
 export const BreneoAiWidget: React.FC = () => {
   const isMobile = useMobile();
-  const { isOpen, openAi, closeAi } = useBreneoAi();
+  const {
+    isOpen,
+    pendingPrompt,
+    pendingView,
+    openAi,
+    clearPendingPrompt,
+    clearPendingView,
+    closeAi,
+  } = useBreneoAi();
   const [view, setView] = useState<AiPanelView>("chat");
   const [mobileViewportHeight, setMobileViewportHeight] = useState<
     number | null
@@ -73,6 +81,27 @@ export const BreneoAiWidget: React.FC = () => {
       void refreshHistory();
     }
   }, [isOpen, refreshHistory]);
+
+  useEffect(() => {
+    if (!isOpen || !pendingView) return;
+    const nextView = pendingView;
+    clearPendingView();
+    if (view === "voice" && nextView !== "voice") {
+      endVoiceSession();
+    }
+    setView(nextView);
+  }, [clearPendingView, endVoiceSession, isOpen, pendingView, view]);
+
+  useEffect(() => {
+    if (!isOpen || !pendingPrompt) return;
+    const prompt = pendingPrompt;
+    clearPendingPrompt();
+    if (view === "voice") {
+      endVoiceSession();
+    }
+    setView("chat");
+    void sendMessage(prompt, "text");
+  }, [clearPendingPrompt, endVoiceSession, isOpen, pendingPrompt, sendMessage, view]);
 
   const handleClose = () => {
     endVoiceSession();

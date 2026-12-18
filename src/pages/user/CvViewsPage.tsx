@@ -116,12 +116,12 @@ export default function CvViewsPage() {
             </div>
           ) : viewsError ? (
             <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-destructive">
-              {(viewsError as Error).message || "Could not load CV views."}
+              {(viewsError as Error).message || "Could not load profile views."}
             </div>
           ) : items.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
               <Eye className="h-16 w-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-              <h2 className="text-lg font-semibold mb-2">No CV views yet</h2>
+              <h2 className="text-lg font-semibold mb-2">No profile views yet</h2>
               <p className="text-sm text-muted-foreground mb-6 max-w-sm mx-auto">
                 When an employer opens your profile for a job application, it
                 will show up here.
@@ -209,7 +209,7 @@ function CvViewRow({
                 ) : null}
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
-                Employer viewed your CV
+                Employer viewed your profile
                 {viewCount > 1 ? ` · ${viewCount} times` : ""}
               </p>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -286,7 +286,7 @@ function CvViewRow({
               {displayTitle}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Employer viewed your CV
+              Employer viewed your profile
               {viewCount > 1 ? ` · ${viewCount} times` : ""}
             </p>
             {viewedWhen ? (

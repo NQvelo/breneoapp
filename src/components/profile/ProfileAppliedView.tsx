@@ -362,7 +362,7 @@ function JobRow({
 }) {
   const cvLabel =
     employerViewedCv
-      ? `CV view: ${Math.max(employerCvViewCount ?? 1, 1)}`
+      ? `Profile view: ${Math.max(employerCvViewCount ?? 1, 1)}`
       : "No view";
 
   return (

@@ -149,7 +149,7 @@ const getPageTitle = (
     pathname.startsWith("/employer/notifications")
   )
     return t.notifications.title;
-  if (pathname.startsWith("/cv-views")) return "CV views";
+  if (pathname.startsWith("/cv-views")) return "Profile views";
   if (pathname.startsWith("/skill-test")) return t.skillTest.title;
   if (pathname.startsWith("/interviews")) return t.courses.interviews;
   if (pathname.startsWith("/webinars")) return t.atoms.headerTitle;

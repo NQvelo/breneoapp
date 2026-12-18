@@ -1,8 +1,17 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Briefcase } from "@/components/icons";
+import { motion } from "framer-motion";
+import { ArrowRight, Eye, Mic } from "@/components/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { BreneoAiIllustration } from "@/components/ai/BreneoAiIllustration";
+import { useBreneoAi } from "@/components/ai/BreneoAiContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import {
+  breneoAiApi,
+  type AiLanguage,
+  type DailyNewsItem,
+} from "@/api/ai/breneoAiApi";
 
 export interface ApplicationStats {
   applied: number;
@@ -20,154 +29,403 @@ export interface DailyPickJob {
 }
 
 interface DashboardAnalyticsProps {
-  applicationStats: ApplicationStats;
+  applicationStats?: ApplicationStats;
   applicationStatsLoading?: boolean;
-  dailyPick: DailyPickJob | null;
+  profileViewsCount?: number;
+  profileViewsLoading?: boolean;
+  dailyPick?: DailyPickJob | null;
   dailyPickLoading?: boolean;
+  userRole?: string;
 }
 
-const sectionTitleClass = "text-base font-bold text-white";
-const sectionClass =
-  "flex min-w-0 flex-1 flex-col gap-4 py-6 first:pt-0 last:pb-0 md:px-6 md:py-0 md:first:pl-0 md:last:pr-0";
-const glassClass =
-  "rounded-2xl border border-white/20 bg-white/15 backdrop-blur-md";
-const dailyPickCardClass = cn(
-  glassClass,
-  "flex w-full min-w-0 max-w-full items-start gap-3 overflow-hidden p-3",
-);
-const heroSkeletonClass = "bg-white/25";
+const sectionTitleClass =
+  "text-base font-bold text-slate-900 dark:text-white";
+const dailyNewsCardClass =
+  "flex w-full min-w-0 flex-col justify-between gap-2 rounded-2xl bg-white/80 p-3.5 backdrop-blur-sm dark:bg-white/5 md:flex-1";
+const statusTileClass =
+  "flex flex-col items-start justify-center gap-1 rounded-2xl bg-white/80 px-4 py-3 backdrop-blur-sm dark:bg-white/5 md:py-4";
+
+function getDailyNewsStorageKey(
+  dateKey: string,
+  language: AiLanguage,
+  role: string,
+): string {
+  return `breneo_daily_news_v1:${dateKey}:${language}:${role.toLowerCase()}`;
+}
+
+function readCachedDailyNews(
+  dateKey: string,
+  language: AiLanguage,
+  role: string,
+): DailyNewsItem | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(
+      getDailyNewsStorageKey(dateKey, language, role),
+    );
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DailyNewsItem;
+    if (!parsed || typeof parsed !== "object" || !parsed.summary) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedDailyNews(item: DailyNewsItem, role: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      getDailyNewsStorageKey(item.date, item.language, role),
+      JSON.stringify(item),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+const ANIMATED_PLACEHOLDERS: Record<AiLanguage, readonly string[]> = {
+  en: [
+    "I'd like help developing my career strategy",
+    "Help me improve my CV for my target role",
+    "Prepare me for an upcoming interview",
+    "Suggest the best skills to learn next",
+  ],
+  ka: [
+    "დამეხმარე კარიერული სტრატეგიის შექმნაში",
+    "როგორ გავაუმჯობესო ჩემი CV?",
+    "მომამზადე გასაუბრებისთვის",
+    "რა უნარები ვისწავლო შემდეგ?",
+  ],
+};
+
+function useTypewriterPlaceholder(phrases: readonly string[], active: boolean) {
+  const [phraseIndex, setPhraseIndex] = useState(0);
+  const [charCount, setCharCount] = useState(0);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    setPhraseIndex(0);
+    setCharCount(0);
+    setIsDeleting(false);
+  }, [phrases]);
+
+  useEffect(() => {
+    if (!active || phrases.length === 0) return;
+    const current = phrases[phraseIndex % phrases.length] ?? "";
+
+    let delay = isDeleting ? 28 : 48;
+    if (!isDeleting && charCount === current.length) {
+      delay = 1800;
+    } else if (isDeleting && charCount === 0) {
+      delay = 320;
+    }
+
+    const timer = window.setTimeout(() => {
+      if (!isDeleting && charCount < current.length) {
+        setCharCount((c) => c + 1);
+      } else if (!isDeleting && charCount === current.length) {
+        setIsDeleting(true);
+      } else if (isDeleting && charCount > 0) {
+        setCharCount((c) => c - 1);
+      } else {
+        setIsDeleting(false);
+        setPhraseIndex((i) => (i + 1) % phrases.length);
+      }
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [active, charCount, isDeleting, phraseIndex, phrases]);
+
+  const current = phrases[phraseIndex % phrases.length] ?? "";
+  return current.slice(0, charCount);
+}
+
+const BreneoAiChatSection: React.FC = () => {
+  const { openAiWithPrompt, openAiInVoice } = useBreneoAi();
+  const { language } = useLanguage();
+  const [prompt, setPrompt] = useState("");
+  const isKa = language === "ka";
+  const aiLang: AiLanguage = isKa ? "ka" : "en";
+  const animatedPlaceholder = useTypewriterPlaceholder(
+    ANIMATED_PLACEHOLDERS[aiLang],
+    prompt.length === 0,
+  );
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = prompt.trim();
+    if (!trimmed) return;
+    openAiWithPrompt(trimmed);
+    setPrompt("");
+  };
+
+  return (
+    <motion.form
+      onSubmit={handleSubmit}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: "easeOut" }}
+      className="flex w-full items-center gap-2 rounded-full bg-white p-1.5 pl-2.5 shadow-[0_0_0_1px_rgba(93,120,255,0.28)] transition-shadow focus-within:shadow-[0_0_0_2px_rgba(93,120,255,0.55)] dark:bg-[#242424] dark:shadow-[0_0_0_1px_rgba(143,178,255,0.3)] dark:focus-within:shadow-[0_0_0_2px_rgba(93,120,255,0.65)]"
+    >
+      <BreneoAiIllustration
+        animated
+        floating={false}
+        className="h-9 w-9 shrink-0"
+        label="Breneo AI"
+      />
+      <input
+        type="text"
+        value={prompt}
+        onChange={(event) => setPrompt(event.target.value)}
+        placeholder={animatedPlaceholder}
+        aria-label={isKa ? "მესიჯი Breneo AI-ს" : "Message Breneo AI"}
+        className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-900 caret-breneo-blue placeholder:text-slate-500 focus:outline-none dark:text-white dark:placeholder:text-slate-400"
+      />
+      <button
+        type="button"
+        onClick={openAiInVoice}
+        aria-label={isKa ? "ხმოვანი ჩატი" : "Voice chat"}
+        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-breneo-blue/40 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+      >
+        <Mic className="h-4 w-4" />
+      </button>
+      <button
+        type="submit"
+        className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#1a1a1a] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#2c2c2c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 dark:bg-white/15 dark:text-white dark:backdrop-blur-sm dark:hover:bg-white/25 dark:focus-visible:ring-white/40"
+      >
+        {isKa ? "გაგზავნა" : "Send"}
+      </button>
+    </motion.form>
+  );
+};
+
+const DailyNewsSection: React.FC<{
+  userRole?: string;
+}> = ({ userRole }) => {
+  const { openAiWithPrompt } = useBreneoAi();
+  const { language } = useLanguage();
+  const aiLang: AiLanguage = language === "ka" ? "ka" : "en";
+  const isKa = aiLang === "ka";
+  const resolvedRole = (userRole || "").trim() || "career and technology";
+
+  const [news, setNews] = useState<DailyNewsItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const today = new Date().toISOString().slice(0, 10);
+    const cached = readCachedDailyNews(today, aiLang, resolvedRole);
+    if (cached) {
+      setNews(cached);
+      setLoading(false);
+      setError(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setLoading(true);
+    setError(false);
+    breneoAiApi
+      .getDailyNews({ role: resolvedRole, language: aiLang })
+      .then((item) => {
+        if (cancelled) return;
+        setNews(item);
+        writeCachedDailyNews(item, resolvedRole);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setError(true);
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [aiLang, resolvedRole]);
+
+  const handleSeeMore = () => {
+    if (!news) return;
+    const prompt = isKa
+      ? `მომწერე სრულად დღევანდელი სიახლე "${news.headline}" (${news.role}):\n\n${news.summary}`
+      : `Please write the full daily news briefing on "${news.headline}" for ${news.role}:\n\n${news.summary}`;
+    openAiWithPrompt(prompt);
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.42, delay: 0.12, ease: "easeOut" }}
+      className="flex w-full min-w-0 flex-col gap-2.5 md:w-3/5 md:max-w-[60%] md:shrink-0"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h3 className={sectionTitleClass}>
+          {isKa ? "დღის სიახლეები" : "Daily News"}
+        </h3>
+        {news?.role && news.role !== "career and technology" ? (
+          <span className="truncate text-xs font-medium text-slate-600 dark:text-slate-300">
+            {news.role}
+          </span>
+        ) : null}
+      </div>
+
+      {loading ? (
+        <div className={dailyNewsCardClass}>
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-3.5 w-full" />
+          <Skeleton className="h-3.5 w-full" />
+          <Skeleton className="h-3.5 w-4/5" />
+        </div>
+      ) : news ? (
+        <motion.div
+          key={`${news.date}-${news.language}-${news.role}`}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+          className={dailyNewsCardClass}
+        >
+          {news.headline ? (
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+              {news.headline}
+            </h4>
+          ) : null}
+          <p className="line-clamp-3 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+            {news.summary}
+          </p>
+          <div className="pt-0.5">
+            <button
+              type="button"
+              onClick={handleSeeMore}
+              className="text-sm font-semibold text-breneo-blue transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:underline"
+            >
+              {isKa ? "მეტის ნახვა" : "See more"}
+            </button>
+          </div>
+        </motion.div>
+      ) : (
+        <div className={dailyNewsCardClass}>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            {error
+              ? isKa
+                ? "დღის სიახლეების ჩატვირთვა ვერ მოხერხდა."
+                : "Could not load today's news right now."
+              : isKa
+                ? "დღეს სიახლეები არ არის."
+                : "No news available right now."}
+          </p>
+        </div>
+      )}
+    </motion.div>
+  );
+};
 
 const ApplicationStatusSection: React.FC<{
-  stats: ApplicationStats;
+  stats?: ApplicationStats;
   isLoading?: boolean;
-}> = ({ stats, isLoading }) => {
+  profileViewsCount?: number;
+  profileViewsLoading?: boolean;
+}> = ({ stats, isLoading, profileViewsCount = 0, profileViewsLoading }) => {
+  const { language } = useLanguage();
+  const isKa = language === "ka";
+  const resolvedStats: ApplicationStats = stats ?? {
+    applied: 0,
+    inReview: 0,
+    interviews: 0,
+  };
+
   const metrics = [
-    { label: "Applied", value: stats.applied },
-    { label: "In Review", value: stats.inReview },
-    { label: "Interviews", value: stats.interviews },
+    { label: isKa ? "გაგზავნილი" : "Applied", value: resolvedStats.applied },
+    { label: isKa ? "განხილვაში" : "In Review", value: resolvedStats.inReview },
+    {
+      label: isKa ? "გასაუბრება" : "Interviews",
+      value: resolvedStats.interviews,
+    },
   ];
 
   return (
-    <div className={sectionClass}>
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.42, delay: 0.18, ease: "easeOut" }}
+      className="flex w-full min-w-0 flex-1 flex-col gap-2.5"
+    >
       <div className="flex items-center justify-between gap-2">
-        <h3 className={sectionTitleClass}>Application Status</h3>
+        <h3 className={sectionTitleClass}>
+          {isKa ? "განაცხადების სტატუსი" : "Application Status"}
+        </h3>
         <Link
-          to="/cv-views"
-          className="inline-flex items-center gap-1 text-xs font-semibold text-white/85 transition-colors hover:text-white"
+          to="/profile#management"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
         >
-          View History
+          {isKa ? "მართვა" : "Manage"}
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
 
-      <div className="mt-auto grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-2.5 md:flex-1">
         {metrics.map(({ label, value }) => (
-          <div
-            key={label}
-            className={cn(glassClass, "flex flex-col items-start gap-1 px-3 py-3")}
-          >
+          <div key={label} className={cn(statusTileClass)}>
             {isLoading ? (
-              <Skeleton className={cn(heroSkeletonClass, "h-7 w-8")} />
+              <Skeleton className="h-7 w-8" />
             ) : (
-              <span className="text-2xl font-bold leading-tight text-white">
+              <span className="text-2xl font-bold leading-tight text-slate-900 dark:text-white">
                 {value}
               </span>
             )}
-            <span className="text-xs text-white/85">{label}</span>
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+              {label}
+            </span>
           </div>
         ))}
       </div>
-    </div>
-  );
-};
 
-const DailyPickSection: React.FC<{
-  job: DailyPickJob | null;
-  isLoading?: boolean;
-}> = ({ job, isLoading }) => (
-  <div className={sectionClass}>
-    <h3 className={sectionTitleClass}>Daily Pick</h3>
-    {isLoading ? (
-      <div className={cn(dailyPickCardClass, "mt-auto")}>
-        <Skeleton className={cn(heroSkeletonClass, "h-10 w-10 rounded-md")} />
-        <div className="flex-1 space-y-2">
-          <Skeleton className={cn(heroSkeletonClass, "h-4 w-3/4")} />
-          <Skeleton className={cn(heroSkeletonClass, "h-3 w-1/2")} />
-        </div>
-      </div>
-    ) : job ? (
       <Link
-        to={`/jobs/${encodeURIComponent(job.id)}`}
-        className={cn(dailyPickCardClass, "group mt-auto transition-colors hover:bg-white/25")}
+        to="/cv-views"
+        className="flex items-center justify-between gap-3 rounded-2xl bg-white/80 px-4 py-3 backdrop-blur-sm transition-colors hover:bg-white dark:bg-white/5 dark:hover:bg-white/10"
       >
-        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-white">
-          {job.logo ? (
-            <img
-              src={job.logo}
-              alt={`${job.company} logo`}
-              className="h-10 w-10 object-cover"
-              loading="lazy"
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = "none";
-              }}
-            />
-          ) : (
-            <Briefcase className="h-5 w-5 text-gray-500" />
-          )}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Eye className="h-4 w-4 shrink-0 text-breneo-blue" />
+          <span className="truncate text-sm font-medium text-slate-700 dark:text-slate-200">
+            {isKa ? "პროფილის ნახვები" : "Profile views"}
+          </span>
         </div>
-        <div className="min-w-0 flex-1">
-          <h4 className="line-clamp-2 break-words text-sm font-bold text-white group-hover:underline">
-            {job.title}
-          </h4>
-          <p className="mt-0.5 truncate text-xs text-white/85">
-            {job.company} • {job.location}
-          </p>
-        </div>
-        {job.matchPercentage != null && (
-          <span className="flex-shrink-0 rounded-[10px] bg-emerald-300 px-2 py-0.5 text-xs font-bold text-emerald-950">
-            {Math.round(job.matchPercentage)}% Match
+        {profileViewsLoading ? (
+          <Skeleton className="h-5 w-8" />
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
+            {profileViewsCount}
+            <ArrowRight className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
           </span>
         )}
       </Link>
-    ) : (
-      <div className={cn(dailyPickCardClass, "mt-auto")}>
-        <p className="text-xs text-white/85">No highlighted job today. Check back soon!</p>
-      </div>
-    )}
-  </div>
-);
+    </motion.div>
+  );
+};
 
 export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({
   applicationStats,
   applicationStatsLoading,
-  dailyPick,
-  dailyPickLoading,
+  profileViewsCount,
+  profileViewsLoading,
+  userRole,
 }) => (
-  <section
-    className="relative isolate overflow-hidden rounded-3xl p-5 md:p-7"
-  >
-    <div
-      aria-hidden="true"
-      className="absolute inset-0 -z-20"
-      style={{
-        backgroundImage: "url('/lovable-uploads/breneo-welcome-img.png')",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundRepeat: "no-repeat",
-      }}
-    />
-    <div
-      aria-hidden="true"
-      className="absolute inset-0 -z-10 bg-slate-900/60 md:bg-transparent md:bg-gradient-to-r md:from-transparent md:via-slate-900/45 md:to-slate-900/75"
-    />
-
-    <div className="flex md:justify-end">
-      <div className="flex w-full flex-col divide-y divide-white/20 md:w-2/3 md:flex-row md:divide-x md:divide-y-0">
+  <section className="w-full py-5">
+    <div className="flex w-full flex-col gap-5">
+      <BreneoAiChatSection />
+      <div className="flex w-full flex-col gap-5 md:flex-row md:items-stretch">
+        <DailyNewsSection userRole={userRole} />
         <ApplicationStatusSection
           stats={applicationStats}
           isLoading={applicationStatsLoading}
+          profileViewsCount={profileViewsCount}
+          profileViewsLoading={profileViewsLoading}
         />
-        <DailyPickSection job={dailyPick} isLoading={dailyPickLoading} />
       </div>
     </div>
   </section>

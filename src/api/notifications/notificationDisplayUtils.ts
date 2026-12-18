@@ -153,7 +153,7 @@ export function getNotificationItemDate(item: NotificationListItem): string {
 
 export function getNotificationItemTitle(item: NotificationListItem): string {
   if (item.kind === "cv_view") {
-    return "Employer viewed your CV";
+    return "Employer viewed your profile";
   }
   return item.notification.title;
 }
