@@ -969,7 +969,7 @@ const UserHome = () => {
 
   return (
     <DashboardLayout>
-      <div className="relative isolate -mt-6 flex min-h-[calc(100dvh-6.5rem)] snap-start snap-always scroll-mt-[68px] flex-col pt-6 md:block md:min-h-0">
+      <div className="relative isolate flex min-h-[calc(100dvh-9rem)] snap-start snap-always scroll-mt-[68px] flex-col pt-6 md:-mt-6 md:block md:min-h-0">
         {/* Soft airy sky/blue mesh gradient from top until end of Daily News */}
         <div
           aria-hidden="true"
@@ -978,8 +978,8 @@ const UserHome = () => {
 
         {/* Mobile Welcome Message */}
         {isMobile && !isCheckingProfile && !showProfileWelcome && (
-          <div className="mb-4 px-4 md:hidden">
-            <h1 className="text-xl font-semibold text-foreground">
+          <div className="mb-3 px-3 md:hidden">
+            <h1 className="text-lg font-semibold text-foreground sm:text-xl">
               {t.auth.welcome},{" "}
               <span className="font-bold">
                 {user?.first_name || user?.email?.split("@")[0] || "User"}

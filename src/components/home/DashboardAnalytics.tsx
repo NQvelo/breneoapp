@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, Eye, Mic } from "@/components/icons";
+import { ArrowRight, ArrowUp, Eye, Mic } from "@/components/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { BreneoAiIllustration } from "@/components/ai/BreneoAiIllustration";
@@ -41,9 +41,9 @@ interface DashboardAnalyticsProps {
 const sectionTitleClass =
   "text-base font-bold text-slate-900 dark:text-white";
 const dailyNewsCardClass =
-  "flex w-full min-w-0 flex-col justify-between gap-2 rounded-2xl bg-white/80 p-3.5 backdrop-blur-sm dark:bg-white/5 md:flex-1";
+  "flex w-full min-w-0 flex-col justify-between gap-1.5 rounded-2xl bg-white/80 p-3 backdrop-blur-sm dark:bg-white/5 md:flex-1 md:gap-2 md:p-3.5";
 const statusTileClass =
-  "flex flex-col items-start justify-center gap-1 rounded-2xl bg-white/80 px-4 py-3 backdrop-blur-sm dark:bg-white/5 md:py-4";
+  "flex flex-col items-start justify-center gap-0.5 rounded-2xl bg-white/80 px-3 py-2.5 backdrop-blur-sm dark:bg-white/5 md:gap-1 md:px-4 md:py-4";
 
 function getDailyNewsStorageKey(
   dateKey: string,
@@ -145,6 +145,7 @@ const BreneoAiChatSection: React.FC = () => {
   const { openAiWithPrompt, openAiInVoice } = useBreneoAi();
   const { language } = useLanguage();
   const [prompt, setPrompt] = useState("");
+  const canSend = prompt.trim().length > 0;
   const isKa = language === "ka";
   const aiLang: AiLanguage = isKa ? "ka" : "en";
   const animatedPlaceholder = useTypewriterPlaceholder(
@@ -192,9 +193,14 @@ const BreneoAiChatSection: React.FC = () => {
       </button>
       <button
         type="submit"
-        className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#1a1a1a] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#2c2c2c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 dark:bg-white/15 dark:text-white dark:backdrop-blur-sm dark:hover:bg-white/25 dark:focus-visible:ring-white/40"
+        disabled={!canSend}
+        aria-label={isKa ? "გაგზავნა" : "Send"}
+        className={cn(
+          "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,#5D78FF_0%,#2EB9D1_100%)] text-white transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+          canSend ? "hover:opacity-90" : "cursor-not-allowed opacity-40",
+        )}
       >
-        {isKa ? "გაგზავნა" : "Send"}
+        <ArrowUp className="h-4 w-4 stroke-[2.5]" />
       </button>
     </motion.form>
   );
@@ -262,7 +268,7 @@ const DailyNewsSection: React.FC<{
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.42, delay: 0.12, ease: "easeOut" }}
-      className="flex w-full min-w-0 flex-col gap-2.5 md:w-3/5 md:max-w-[60%] md:shrink-0"
+      className="flex w-full min-w-0 flex-col gap-1.5 md:w-3/5 md:max-w-[60%] md:shrink-0 md:gap-2.5"
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className={sectionTitleClass}>
@@ -295,7 +301,7 @@ const DailyNewsSection: React.FC<{
               {news.headline}
             </h4>
           ) : null}
-          <p className="line-clamp-3 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+          <p className="line-clamp-2 text-sm leading-snug text-slate-700 dark:text-slate-200 sm:line-clamp-3 sm:leading-relaxed">
             {news.summary}
           </p>
           <div className="pt-0.5">
@@ -353,7 +359,7 @@ const ApplicationStatusSection: React.FC<{
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.42, delay: 0.18, ease: "easeOut" }}
-      className="flex w-full min-w-0 flex-1 flex-col gap-2.5"
+      className="flex w-full min-w-0 flex-1 flex-col gap-2 md:gap-2.5"
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className={sectionTitleClass}>
@@ -387,7 +393,7 @@ const ApplicationStatusSection: React.FC<{
 
       <Link
         to="/cv-views"
-        className="flex items-center justify-between gap-3 rounded-2xl bg-white/80 px-4 py-3 backdrop-blur-sm transition-colors hover:bg-white dark:bg-white/5 dark:hover:bg-white/10"
+        className="flex items-center justify-between gap-3 rounded-2xl bg-white/80 px-3.5 py-2.5 backdrop-blur-sm transition-colors hover:bg-white dark:bg-white/5 dark:hover:bg-white/10 md:px-4 md:py-3"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <Eye className="h-4 w-4 shrink-0 text-breneo-blue" />
@@ -415,10 +421,10 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({
   profileViewsLoading,
   userRole,
 }) => (
-  <section className="w-full py-5">
-    <div className="flex w-full flex-col gap-5">
+  <section className="w-full py-3 md:py-5">
+    <div className="flex w-full flex-col gap-7 md:gap-6">
       <BreneoAiChatSection />
-      <div className="flex w-full flex-col gap-5 md:flex-row md:items-stretch">
+      <div className="flex w-full flex-col gap-7 md:flex-row md:items-stretch md:gap-6">
         <DailyNewsSection userRole={userRole} />
         <ApplicationStatusSection
           stats={applicationStats}
