@@ -1029,13 +1029,8 @@ export default function SettingsPage() {
                       ) : (
                         !subscriptionLoading && (
                           <Button
+                            disabled
                             className="relative shrink-0 rounded-full shadow-lg shadow-primary/20"
-                            onClick={() => {
-                              setSearchParams(
-                                { section: "subscription", upgrade: "true" },
-                                { replace: true },
-                              );
-                            }}
                           >
                             {t.settings.subscriptionPage.unlockPro}
                           </Button>

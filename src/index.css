@@ -771,9 +771,82 @@
 
 @media (prefers-reduced-motion: reduce) {
   .interviewer-idle,
-  .breneo-ai-chat-float {
+  .breneo-ai-chat-float,
+  .home-gradient-blob-1,
+  .home-gradient-blob-2,
+  .home-gradient-blob-3,
+  .home-gradient-blob-4 {
     animation: none;
   }
+}
+
+/* Home page natural wavy animated mesh gradient */
+@keyframes home-gradient-drift-1 {
+  0% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(10%, 8%, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(2%, 14%, 0) scale(0.96);
+  }
+}
+
+@keyframes home-gradient-drift-2 {
+  0% {
+    transform: translate3d(4%, 6%, 0) scale(1.04);
+  }
+  50% {
+    transform: translate3d(-10%, -6%, 0) scale(0.94);
+  }
+  100% {
+    transform: translate3d(-4%, 10%, 0) scale(1.1);
+  }
+}
+
+@keyframes home-gradient-drift-3 {
+  0% {
+    transform: translate3d(8%, -6%, 0) scale(0.96);
+  }
+  50% {
+    transform: translate3d(-6%, 10%, 0) scale(1.14);
+  }
+  100% {
+    transform: translate3d(-12%, -2%, 0) scale(1.02);
+  }
+}
+
+@keyframes home-gradient-drift-4 {
+  0% {
+    transform: translate3d(-8%, 4%, 0) scale(1.06);
+  }
+  50% {
+    transform: translate3d(12%, -8%, 0) scale(0.95);
+  }
+  100% {
+    transform: translate3d(4%, 6%, 0) scale(1.12);
+  }
+}
+
+.home-gradient-blob-1 {
+  animation: home-gradient-drift-1 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.home-gradient-blob-2 {
+  animation: home-gradient-drift-2 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.home-gradient-blob-3 {
+  animation: home-gradient-drift-3 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.home-gradient-blob-4 {
+  animation: home-gradient-drift-4 20s ease-in-out infinite alternate;
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {

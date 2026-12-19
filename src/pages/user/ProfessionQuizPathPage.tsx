@@ -405,7 +405,7 @@ export default function ProfessionQuizPathPage() {
               />
             ) : (
               <section className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(300px,0.9fr)_minmax(0,1.1fr)] lg:items-stretch lg:gap-12">
-                <aside className="relative z-20 rounded-3xl border border-border bg-card/60 p-6 sm:p-8 lg:self-start">
+                <aside className="relative z-20 rounded-3xl border border-border bg-card/60 p-6 sm:p-8 lg:sticky lg:top-6 lg:self-start">
                   <div className="mb-4 flex flex-col items-start gap-4 md:mb-5 md:gap-3">
                     <div className="breneo-ai-chat-float h-20 w-20 shrink-0">
                       <Lottie
