@@ -25,6 +25,7 @@ import {
   DEFAULT_DASHBOARD_LAYOUT_OPTIONS,
 } from "./dashboardShellContext";
 import { MobileBottomDockContext } from "./mobileBottomDock";
+import { JobsMobileNavProvider } from "./jobsMobileNavContext";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -192,6 +193,7 @@ export function DashboardChrome({
 
   return (
     <BreneoAiProvider>
+    <JobsMobileNavProvider>
     <MobileBottomDockContext.Provider
       value={mobileDockContextValue}
     >
@@ -247,6 +249,7 @@ export function DashboardChrome({
       {user && (showSidebar || showHeader) ? <BreneoAiWidget /> : null}
     </div>
     </MobileBottomDockContext.Provider>
+    </JobsMobileNavProvider>
     </BreneoAiProvider>
   );
 }

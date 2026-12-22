@@ -7,7 +7,7 @@ import React, {
 } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { MobileBottomDockExtension } from "@/components/layout/mobileBottomDock";
+import { useJobsMobileNav } from "@/components/layout/jobsMobileNavContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -314,6 +314,7 @@ const JobSearchResultsPage = () => {
   const userTopSkills = userSkills;
   const t = useTranslation();
   const { language } = useLanguage();
+  const jobsNav = useJobsMobileNav();
 
   // Get search term and filters from URL
   const searchTerm = searchParams.get("search") || "";
@@ -624,10 +625,13 @@ const JobSearchResultsPage = () => {
     { id: "day", label: t.jobs.postedPast24Hours },
   ];
 
-  const submitSearch = (filters: JobFilters, search: string) => {
-    setPendingFilters(filters);
-    updateUrlWithFilters(filters, search, 1);
-  };
+  const submitSearch = useCallback(
+    (filters: JobFilters, search: string) => {
+      setPendingFilters(filters);
+      updateUrlWithFilters(filters, search, 1);
+    },
+    [updateUrlWithFilters],
+  );
 
   const handleSearch = () => {
     submitSearch(pendingFilters, draftSearch);
@@ -637,14 +641,31 @@ const JobSearchResultsPage = () => {
     setPendingFilters((current) => ({ ...current, ...patch }));
   };
 
-  const openFilters = () => {
+  const openFilters = useCallback(() => {
     setTempFilters(pendingFilters);
     setFilterModalOpen(true);
-  };
+  }, [pendingFilters]);
+
+  useEffect(() => {
+    if (jobsNav) {
+      jobsNav.setSearchTerm(searchTerm);
+    }
+  }, [jobsNav, searchTerm]);
+
+  useEffect(() => {
+    if (!jobsNav) return;
+    return jobsNav.registerPageHandlers({
+      onSearch: (term) => {
+        setDraftSearch(term);
+        submitSearch(pendingFilters, term);
+      },
+      onOpenFilters: openFilters,
+    });
+  }, [jobsNav, pendingFilters, submitSearch, openFilters]);
 
   const handleApplyFilters = () => {
     setFilterModalOpen(false);
-    submitSearch(tempFilters, draftSearch);
+    submitSearch(tempFilters, jobsNav?.searchTerm ?? draftSearch);
   };
 
   const handleClearFilters = () => {
@@ -1092,43 +1113,6 @@ const JobSearchResultsPage = () => {
             />
           </div>
         </div>
-
-        <MobileBottomDockExtension>
-          <div className="jobs-mobile-search-dock fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 px-4 pt-2 pb-0 md:hidden">
-            <div className="mx-auto flex w-full max-w-[320px] items-center gap-1.5 rounded-full bg-white p-1.5 dark:bg-[#303030]">
-              <Input
-                placeholder={t.jobs.searchPlaceholder}
-                aria-label={t.jobs.searchPlaceholder}
-                value={draftSearch}
-                onChange={(e) => setDraftSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSearch();
-                }}
-                className="h-9 min-w-0 flex-1 rounded-full border-0 bg-transparent px-2 py-0 text-sm text-gray-900 placeholder:text-gray-400 focus-visible:ring-0 focus-visible:ring-offset-0 dark:text-gray-100 dark:placeholder:text-gray-500"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={openFilters}
-                aria-label={t.jobs.filters}
-                className="h-9 w-9 flex-shrink-0 rounded-full text-foreground hover:bg-black/5 dark:hover:bg-white/10"
-              >
-                <SlidersHorizontal className="h-5 w-5" strokeWidth={2} />
-              </Button>
-              <Button
-                type="button"
-                variant="default"
-                size="icon"
-                onClick={handleSearch}
-                aria-label={t.jobs.search}
-                className="h-9 w-9 flex-shrink-0 rounded-full bg-breneo-blue text-white hover:bg-breneo-blue/90"
-              >
-                <Search className="h-5 w-5 text-white" />
-              </Button>
-            </div>
-          </div>
-        </MobileBottomDockExtension>
 
         {/* Active Filters Section */}
         {allFilters.length > 0 && (

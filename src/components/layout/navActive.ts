@@ -19,6 +19,9 @@ export function isNavHrefActive(href: string, pathname: string): boolean {
       pathname.includes("/academy/dashboard")
     );
   }
+  if (href === "/jobs") {
+    return currentPath === "/jobs" || currentPath.startsWith("/jobs/");
+  }
   if (href === "/employer/jobs" || href === "/employer/members") {
     return currentPath.startsWith(href) || pathname.includes(href);
   }

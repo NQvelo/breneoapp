@@ -1,5 +1,7 @@
 import React from "react";
 import { useLocation, type LinkProps } from "react-router-dom";
+import { useTheme } from "next-themes";
+import { Glass, TabBar } from "glisse";
 import {
   Book1,
   Briefcase,
@@ -8,14 +10,27 @@ import {
   ProfileCircle,
   Teacher,
 } from "iconsax-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { LocalizedLink } from "@/components/routing/LocalizedLink";
 import { useTranslation } from "@/contexts/LanguageContext";
+import { useLocalizedNavigate } from "@/hooks/useLocalizedNavigate";
 import { cn } from "@/lib/utils";
+import { removeLanguagePrefix } from "@/utils/localeUtils";
 import { isNavHrefActive } from "./navActive";
+import { useJobsMobileNav } from "./jobsMobileNavContext";
 
 const TabBarLink = ({ href, ...props }: Omit<LinkProps, "to"> & { href: string }) => (
   <LocalizedLink to={href} {...props} />
 );
+
+function isJobSearchPath(pathname: string): boolean {
+  return removeLanguagePrefix(pathname) === "/jobs/search";
+}
+
+function isJobsMorphPath(pathname: string): boolean {
+  const currentPath = removeLanguagePrefix(pathname);
+  return currentPath === "/jobs" || /^\/jobs\/[^/]+$/.test(currentPath);
+}
 
 interface MobileTabBarProps {
   role: "user" | "academy" | "employer";
@@ -35,7 +50,46 @@ export const MobileTabBar = React.memo(function MobileTabBar({
   onExtensionMount,
 }: MobileTabBarProps) {
   const { pathname } = useLocation();
+  const { resolvedTheme } = useTheme();
   const t = useTranslation();
+  const navigate = useLocalizedNavigate();
+  const jobsNav = useJobsMobileNav();
+  const [localSearchTerm, setLocalSearchTerm] = React.useState("");
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
+
+  const isJobsMorphRoute = role === "user" && isJobsMorphPath(pathname);
+  const isJobSearchRoute = role === "user" && isJobSearchPath(pathname);
+  const [isExpanded, setIsExpanded] = React.useState(!isJobSearchRoute);
+
+  // Start with search expanded on /jobs/search, and navbar expanded on /jobs and /jobs/:jobId.
+  React.useEffect(() => {
+    setIsExpanded(!isJobSearchRoute);
+  }, [isJobsMorphRoute, isJobSearchRoute, pathname]);
+
+  const isMorphCollapsed = isJobsMorphRoute && !isExpanded;
+  const isMorphExpanded = isJobsMorphRoute && isExpanded;
+
+  const searchTerm = jobsNav ? jobsNav.searchTerm : localSearchTerm;
+  const setSearchTerm = jobsNav ? jobsNav.setSearchTerm : setLocalSearchTerm;
+  const pageHandlers = jobsNav?.pageHandlers;
+
+  const handleSearchSubmit = React.useCallback(() => {
+    if (pageHandlers?.onSearch) {
+      pageHandlers.onSearch(searchTerm);
+      return;
+    }
+    const trimmed = searchTerm.trim();
+    navigate(
+      trimmed ? `/jobs/search?search=${encodeURIComponent(trimmed)}` : "/jobs/search",
+    );
+  }, [pageHandlers, searchTerm, navigate]);
+
+  const handleOpenSearchFromBubble = React.useCallback(() => {
+    setIsExpanded(false);
+    window.setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 120);
+  }, []);
 
   const navItems = React.useMemo(
     () =>
@@ -66,12 +120,19 @@ export const MobileTabBar = React.memo(function MobileTabBar({
   const items = React.useMemo(
     () =>
       navItems.map((item) => ({
+        value: item.href,
         href: item.href,
         label: item.label,
-        icon: <item.icon variant="Linear" />,
+        icon: (
+          <item.icon
+            variant={item.href === activeHref && !isMorphCollapsed ? "Bold" : "Linear"}
+          />
+        ),
       })),
-    [navItems],
+    [navItems, activeHref, isMorphCollapsed],
   );
+
+  const themeAttr = resolvedTheme === "dark" ? "dark" : "light";
 
   return (
     <div
@@ -82,26 +143,101 @@ export const MobileTabBar = React.memo(function MobileTabBar({
       aria-disabled={navLocked || undefined}
     >
       <div ref={onExtensionMount} className="breneo-mobile-nav-extension" />
-      <div className="relative flex flex-col items-center bg-background px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-0">
-        <nav aria-label="Main navigation" className="breneo-mobile-nav">
-          <div className="breneo-mobile-nav-items">
-            {items.map((item) => {
-              const active = item.href === activeHref;
-              return (
-              <TabBarLink
-                key={item.href}
-                href={item.href}
-                aria-label={item.label}
-                aria-current={active ? "page" : undefined}
-                className={cn("breneo-mobile-nav-item", active && "is-active")}
-              >
-                {item.icon}
-                <span className="breneo-mobile-nav-label">{item.label}</span>
-              </TabBarLink>
-              );
-            })}
+      <div className="relative flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-2">
+        <div
+          className="breneo-morph-row"
+          data-morph={
+            !isJobsMorphRoute
+              ? "off"
+              : isExpanded
+                ? "expanded"
+                : "collapsed"
+          }
+          data-theme={themeAttr}
+        >
+          <div
+            className="breneo-morph-nav-shell"
+            onClickCapture={(e) => {
+              if (isMorphCollapsed) {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsExpanded(true);
+              }
+            }}
+          >
+            <TabBar
+              aria-label="Main navigation"
+              className="breneo-tab-bar"
+              data-theme={themeAttr}
+              link={TabBarLink}
+              value={isMorphCollapsed ? null : activeHref}
+              items={items}
+              style={{ "--lg-tab-selected": "#19B5FE" } as React.CSSProperties}
+            />
           </div>
-        </nav>
+
+          <Glass
+            className="breneo-morph-search-shell"
+            data-theme={themeAttr}
+            aria-hidden={!isJobsMorphRoute || undefined}
+            onClick={() => {
+              if (isMorphExpanded) {
+                handleOpenSearchFromBubble();
+              }
+            }}
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (isMorphExpanded) {
+                  handleOpenSearchFromBubble();
+                } else {
+                  handleSearchSubmit();
+                }
+              }}
+              aria-label={
+                isMorphExpanded ? t.jobs.searchPlaceholder : t.jobs.search
+              }
+              tabIndex={!isJobsMorphRoute ? -1 : 0}
+              className="breneo-morph-search-icon-btn"
+            >
+              <Search className="h-[19px] w-[19px]" strokeWidth={2} />
+            </button>
+
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleSearchSubmit();
+                }
+              }}
+              placeholder={t.jobs.searchPlaceholder}
+              aria-label={t.jobs.searchPlaceholder}
+              tabIndex={isMorphCollapsed ? 0 : -1}
+              className="breneo-morph-search-input"
+            />
+
+            {pageHandlers?.onOpenFilters ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  pageHandlers.onOpenFilters?.();
+                }}
+                aria-label={t.jobs.filters}
+                tabIndex={isMorphCollapsed ? 0 : -1}
+                className="breneo-morph-search-filter-btn"
+              >
+                <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={2} />
+              </button>
+            ) : null}
+          </Glass>
+        </div>
       </div>
     </div>
   );
