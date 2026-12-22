@@ -451,7 +451,7 @@
 
 /* Glisse mobile tab bar: platform font and smaller icons */
 .breneo-tab-bar.lg-tab-bar[data-icons] {
-  --lg-tab-width: min(68px, calc((100vw - 64px) / var(--lg-tabs)));
+  --lg-tab-width: min(80px, calc((100vw - 40px) / var(--lg-tabs)));
   --lg-glass: rgb(255 255 255 / 0.68);
   --lg-rim-shine: 0.7;
   --lg-glass-bend: 0.8;
@@ -551,7 +551,7 @@
 
 /* Morphing Jobs / Job Details bottom navbar + search pill */
 .breneo-morph-row {
-  --morph-row-w: min(calc(100vw - 36px), 360px);
+  --morph-row-w: min(calc(100vw - 32px), 420px);
   --morph-gap: 10px;
   --morph-search-collapsed-w: 60px;
   --morph-nav-collapsed-w: 68px;
@@ -581,8 +581,7 @@
 
 /* Explicit width on all states so page transitions animate smoothly in both directions */
 .breneo-morph-row .breneo-tab-bar.lg-tab-bar[data-icons] {
-  overflow: hidden;
-  transform: translateZ(0);
+  overflow: visible;
   will-change: width;
   transition: width var(--morph-duration) var(--morph-ease);
 }
@@ -597,27 +596,26 @@
 
 .breneo-morph-row[data-morph="collapsed"] .breneo-tab-bar.lg-tab-bar[data-icons] {
   width: var(--morph-nav-collapsed-w);
+  overflow: hidden;
   cursor: pointer;
 }
 
 .breneo-morph-row[data-morph="expanded"] .breneo-tab-bar.lg-tab-bar[data-icons] {
   width: var(--morph-nav-expanded-w);
-}
-
-.breneo-morph-row .breneo-tab-bar .lg-tab-labels {
-  transition: transform var(--morph-duration) var(--morph-ease);
-  will-change: transform;
+  overflow: visible;
 }
 
 .breneo-morph-row[data-morph="collapsed"] .breneo-tab-bar .lg-tab-labels {
   transform: translateX(
     calc(-1 * var(--lg-tab-width) + (var(--morph-nav-collapsed-w) - 8px - var(--lg-tab-width)) / 2)
   );
+  transition: transform var(--morph-duration) var(--morph-ease);
 }
 
 .breneo-morph-row[data-morph="expanded"] .breneo-tab-bar .lg-tab-labels,
 .breneo-morph-row[data-morph="off"] .breneo-tab-bar .lg-tab-labels {
-  transform: translateX(0);
+  transform: none;
+  transition: transform var(--morph-duration) var(--morph-ease);
 }
 
 .breneo-morph-row .breneo-tab-bar :is(.lg-tab, .lg-tab-copy):not(:nth-child(2)) {

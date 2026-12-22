@@ -35,6 +35,7 @@ function isJobsMorphPath(pathname: string): boolean {
 interface MobileTabBarProps {
   role: "user" | "academy" | "employer";
   profilePath: string;
+  profileImageUrl?: string;
   navLocked?: boolean;
   onExtensionMount?: (element: HTMLDivElement | null) => void;
 }
@@ -46,6 +47,7 @@ interface MobileTabBarProps {
 export const MobileTabBar = React.memo(function MobileTabBar({
   role,
   profilePath,
+  profileImageUrl,
   navLocked = false,
   onExtensionMount,
 }: MobileTabBarProps) {
@@ -119,17 +121,28 @@ export const MobileTabBar = React.memo(function MobileTabBar({
     null;
   const items = React.useMemo(
     () =>
-      navItems.map((item) => ({
-        value: item.href,
-        href: item.href,
-        label: item.label,
-        icon: (
-          <item.icon
-            variant={item.href === activeHref && !isMorphCollapsed ? "Bold" : "Linear"}
-          />
-        ),
-      })),
-    [navItems, activeHref, isMorphCollapsed],
+      navItems.map((item) => {
+        const isActive = item.href === activeHref && !isMorphCollapsed;
+        const isProfile = item.href === profilePath;
+        return {
+          value: item.href,
+          href: item.href,
+          label: item.label,
+          icon:
+            isProfile && profileImageUrl ? (
+              <img
+                src={profileImageUrl}
+                alt=""
+                className="breneo-tab-avatar"
+                data-active={isActive ? "" : undefined}
+                data-square={role === "employer" ? "" : undefined}
+              />
+            ) : (
+              <item.icon variant={isActive ? "Bold" : "Linear"} />
+            ),
+        };
+      }),
+    [navItems, activeHref, isMorphCollapsed, profilePath, profileImageUrl, role],
   );
 
   const themeAttr = resolvedTheme === "dark" ? "dark" : "light";

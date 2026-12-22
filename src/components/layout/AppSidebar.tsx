@@ -409,6 +409,7 @@ export const AppSidebar = React.memo(function AppSidebar({
         <MobileTabBar
           role={isAcademy ? "academy" : isEmployer ? "employer" : "user"}
           profilePath={profilePath}
+          profileImageUrl={sidebarAvatarUrl}
           onExtensionMount={onMobileDockExtensionMount}
           navLocked={navLocked}
         />

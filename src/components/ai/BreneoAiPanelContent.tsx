@@ -21,6 +21,7 @@ import type {
   AiConversationSummary,
 } from "@/api/ai/breneoAiApi";
 import type { VoiceCallState } from "@/hooks/useBreneoAiChat";
+import { VoiceBeam } from "voice-glow";
 import {
   BRENEO_AI_ROTATE_ANIMATION_SRC,
   BreneoAiIllustration,
@@ -337,25 +338,25 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
         </div>
       ) : view === "voice" ? (
         /* Voice Chat Mode — stays inside the floating widget on desktop and inside the modal on mobile */
+        <VoiceBeam
+          type={isMobile ? "mobile" : "default"}
+          level={
+            voiceState === "listening"
+              ? voiceLevel
+              : voiceState === "speaking"
+                ? 0.55
+                : 0
+          }
+          processing={voiceState === "thinking"}
+          active={
+            voiceState === "listening" ||
+            voiceState === "thinking" ||
+            voiceState === "speaking"
+          }
+          theme="auto"
+          className="flex min-h-0 flex-1 flex-col"
+        >
         <div className="relative flex min-h-0 flex-1 flex-col items-center justify-between overflow-hidden px-6 py-6 text-center">
-          {/* Bottom two-color gradient synced to voice volume */}
-          <div
-            aria-hidden="true"
-            style={{
-              transform: `scaleY(${(0.55 + voiceLevel * 1.15).toFixed(3)})`,
-              opacity:
-                voiceState === "listening"
-                  ? 0.45 + voiceLevel * 0.55
-                  : voiceState === "speaking"
-                    ? 0.72
-                    : 0.3,
-              WebkitMaskImage:
-                "linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.65) 45%, transparent 100%)",
-              maskImage:
-                "linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.65) 45%, transparent 100%)",
-            }}
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-44 origin-bottom bg-gradient-to-r from-[#19B5FE]/65 via-[#19B5FE]/40 to-[#7C3AED]/65 transition-[transform,opacity] duration-75 ease-out dark:from-[#5AC9F8]/55 dark:via-[#19B5FE]/35 dark:to-[#8B5CF6]/55"
-          />
 
           <div className="relative z-10 flex flex-1 flex-col items-center justify-center">
             <div className="relative flex items-center justify-center">
@@ -468,6 +469,7 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
             </Button>
           </div>
         </div>
+        </VoiceBeam>
       ) : (
         /* Text Chat View */
         <>
