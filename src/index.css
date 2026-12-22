@@ -166,10 +166,16 @@
     /* Set root font size for accessibility - all rem-based sizes will scale */
     font-size: var(--font-size-base);
     @apply bg-background;
+    min-height: 100%;
+    overflow-x: clip;
   }
   body {
     @apply bg-background text-foreground;
     font-family: "Mark GEO", sans-serif; /* Apply the font here */
+    min-height: 100%;
+    min-height: 100svh;
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
     transition:
       background-color 0.3s ease,
       color 0.3s ease;

@@ -44,7 +44,7 @@ export function applyPwaThemeColor(isDark: boolean): void {
   upsertMetaTag("theme-color", color);
   upsertMetaTag(
     "apple-mobile-web-app-status-bar-style",
-    isDark ? "black" : "default",
+    isDark ? "black-translucent" : "default",
   );
   upsertMetaTag("msapplication-TileColor", color);
   document.documentElement.style.colorScheme = isDark ? "dark" : "light";

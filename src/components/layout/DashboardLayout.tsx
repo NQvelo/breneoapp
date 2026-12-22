@@ -200,8 +200,8 @@ export function DashboardChrome({
     <div
       className={cn(
         resolvedContainMainScroll
-          ? "h-screen h-dvh overflow-hidden"
-          : "min-h-screen overflow-x-hidden",
+          ? "min-h-screen md:h-screen md:h-dvh md:overflow-hidden"
+          : "min-h-screen overflow-x-clip",
         background === "white" ? "bg-white" : "bg-breneo-lightgray"
       )}
     >
@@ -229,8 +229,8 @@ export function DashboardChrome({
         className={cn(
           "transition-all duration-300",
           resolvedContainMainScroll
-            ? "h-full min-h-0 overflow-y-auto overscroll-y-contain dashboard-main-scroll"
-            : "h-auto min-h-[calc(100dvh-6rem)] overflow-visible md:min-h-[calc(100vh-6rem)]",
+            ? "h-auto overflow-visible md:h-full md:min-h-0 md:overflow-y-auto md:overscroll-y-contain dashboard-main-scroll"
+            : "h-auto min-h-[calc(100svh-6rem)] overflow-visible md:min-h-[calc(100vh-6rem)]",
           showSidebar && (sidebarCollapsed ? "md:ml-24" : "md:ml-[17rem]"),
           // Adjusted top padding for the new header position
           showHeader && "pt-[68px] pb-32 md:pt-24 md:pb-0",
