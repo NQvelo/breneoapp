@@ -41,8 +41,7 @@ export function applyPwaThemeColor(isDark: boolean): void {
 
   const color = isDark ? PWA_THEME_COLORS.dark : PWA_THEME_COLORS.light;
 
-  const existingThemeMeta = document.querySelector('meta[name="theme-color"]');
-  if (existingThemeMeta) existingThemeMeta.remove();
+  upsertMetaTag("theme-color", color);
   upsertMetaTag(
     "apple-mobile-web-app-status-bar-style",
     isDark ? "black-translucent" : "default",
