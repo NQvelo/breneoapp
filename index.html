@@ -10,7 +10,6 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Breneo" />
-    <meta name="theme-color" content="#F3F3F4" />
     <meta name="msapplication-TileColor" content="#F3F3F4" />
     <script>
       (function () {
@@ -22,8 +21,6 @@
           var isDark =
             theme === "dark" || (!theme || theme === "system") && systemDark;
           var color = isDark ? "#181818" : "#F3F3F4";
-          var themeMeta = document.querySelector('meta[name="theme-color"]');
-          if (themeMeta) themeMeta.setAttribute("content", color);
           var appleMeta = document.querySelector(
             'meta[name="apple-mobile-web-app-status-bar-style"]',
           );
