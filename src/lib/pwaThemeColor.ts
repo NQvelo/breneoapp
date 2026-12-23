@@ -36,12 +36,32 @@ function upsertMetaTag(name: string, content: string): void {
   meta.setAttribute("content", content);
 }
 
+export function isStandalonePwa(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (window.navigator as Navigator & { standalone?: boolean }).standalone ===
+      true
+  );
+}
+
 export function applyPwaThemeColor(isDark: boolean): void {
   if (typeof document === "undefined") return;
 
   const color = isDark ? PWA_THEME_COLORS.dark : PWA_THEME_COLORS.light;
+  const standalone = isStandalonePwa();
 
-  upsertMetaTag("theme-color", color);
+  document.documentElement.classList.toggle("pwa-standalone", standalone);
+
+  if (standalone) {
+    upsertMetaTag("theme-color", color);
+  } else {
+    // Omit theme-color in Safari browser mode so Safari's native Liquid Glass
+    // bottom toolbar blends with the page background instead of tinting solid.
+    const existingThemeMeta = document.querySelector('meta[name="theme-color"]');
+    if (existingThemeMeta) existingThemeMeta.remove();
+  }
+
   upsertMetaTag(
     "apple-mobile-web-app-status-bar-style",
     isDark ? "black-translucent" : "default",

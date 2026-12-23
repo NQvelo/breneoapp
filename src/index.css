@@ -167,7 +167,6 @@
     font-size: var(--font-size-base);
     @apply bg-background;
     min-height: 100%;
-    overflow-x: clip;
   }
   body {
     @apply bg-background text-foreground;
@@ -255,6 +254,20 @@
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+}
+
+.breneo-tab-bar-inner {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+}
+
+@media (display-mode: standalone) {
+  .breneo-tab-bar-inner {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.pwa-standalone .breneo-tab-bar-inner {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
 
 .breneo-mobile-nav-extension {

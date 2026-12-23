@@ -156,7 +156,7 @@ export const MobileTabBar = React.memo(function MobileTabBar({
       aria-disabled={navLocked || undefined}
     >
       <div ref={onExtensionMount} className="breneo-mobile-nav-extension" />
-      <div className="relative flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2">
+      <div className="breneo-tab-bar-inner relative flex justify-center px-4 pt-2">
         <div
           className="breneo-morph-row"
           data-morph={
