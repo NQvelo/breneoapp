@@ -470,7 +470,7 @@
 
 /* Glisse mobile tab bar: platform font and smaller icons */
 .breneo-tab-bar.lg-tab-bar[data-icons] {
-  --lg-tab-width: min(80px, calc((100vw - 40px) / var(--lg-tabs)));
+  --lg-tab-width: min(72px, calc((100vw - 48px) / var(--lg-tabs)));
   --lg-glass: rgb(255 255 255 / 0.68);
   --lg-rim-shine: 0.7;
   --lg-glass-bend: 0.8;
@@ -570,7 +570,7 @@
 
 /* Morphing Jobs / Job Details bottom navbar + search pill */
 .breneo-morph-row {
-  --morph-row-w: min(calc(100vw - 32px), 420px);
+  --morph-row-w: min(calc(100vw - 48px), 380px);
   --morph-gap: 10px;
   --morph-search-collapsed-w: 60px;
   --morph-nav-collapsed-w: 68px;
@@ -653,8 +653,12 @@
 .breneo-morph-row[data-morph="off"] .breneo-tab-bar :is(.lg-tab, .lg-tab-copy):not(:nth-child(2)) {
   opacity: 1;
   transform: scale(1);
-  pointer-events: auto;
   transition-delay: 50ms;
+}
+
+.breneo-morph-row[data-morph="expanded"] .breneo-tab-bar .lg-tab:not(:nth-child(2)),
+.breneo-morph-row[data-morph="off"] .breneo-tab-bar .lg-tab:not(:nth-child(2)) {
+  pointer-events: auto;
 }
 
 /* Search pill / bubble using Glisse Glass with identical tokens & glossy highlight as .breneo-tab-bar */
