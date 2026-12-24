@@ -2255,13 +2255,15 @@ const JobsPage = () => {
     setFilterModalOpen(true);
   }, [activeFilters]);
 
+  const registerNavPageHandlers = jobsNav?.registerPageHandlers;
+
   useEffect(() => {
-    if (!jobsNav) return;
-    return jobsNav.registerPageHandlers({
+    if (!registerNavPageHandlers) return;
+    return registerNavPageHandlers({
       onSearch: (term) => goToSearchResults(activeFilters, term),
       onOpenFilters: openFilters,
     });
-  }, [jobsNav, activeFilters, goToSearchResults, openFilters]);
+  }, [registerNavPageHandlers, activeFilters, goToSearchResults, openFilters]);
 
   const handleApplyFilters = () => {
     setActiveFilters(tempFilters);

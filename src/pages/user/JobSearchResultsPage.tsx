@@ -646,22 +646,23 @@ const JobSearchResultsPage = () => {
     setFilterModalOpen(true);
   }, [pendingFilters]);
 
-  useEffect(() => {
-    if (jobsNav) {
-      jobsNav.setSearchTerm(searchTerm);
-    }
-  }, [jobsNav, searchTerm]);
+  const setNavSearchTerm = jobsNav?.setSearchTerm;
+  const registerNavPageHandlers = jobsNav?.registerPageHandlers;
 
   useEffect(() => {
-    if (!jobsNav) return;
-    return jobsNav.registerPageHandlers({
+    setNavSearchTerm?.(searchTerm);
+  }, [setNavSearchTerm, searchTerm]);
+
+  useEffect(() => {
+    if (!registerNavPageHandlers) return;
+    return registerNavPageHandlers({
       onSearch: (term) => {
         setDraftSearch(term);
         submitSearch(pendingFilters, term);
       },
       onOpenFilters: openFilters,
     });
-  }, [jobsNav, pendingFilters, submitSearch, openFilters]);
+  }, [registerNavPageHandlers, pendingFilters, submitSearch, openFilters]);
 
   const handleApplyFilters = () => {
     setFilterModalOpen(false);
