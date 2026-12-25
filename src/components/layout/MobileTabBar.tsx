@@ -1,7 +1,6 @@
 import React from "react";
-import { useLocation, type LinkProps } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { useTheme } from "next-themes";
-import { Glass, TabBar } from "glisse";
 import {
   Book1,
   Briefcase,
@@ -11,6 +10,7 @@ import {
   Teacher,
 } from "iconsax-react";
 import { Search, SlidersHorizontal } from "lucide-react";
+import GlassSurface, { GlassLens } from "@/components/GlassSurface";
 import { LocalizedLink } from "@/components/routing/LocalizedLink";
 import { useTranslation } from "@/contexts/LanguageContext";
 import { useLocalizedNavigate } from "@/hooks/useLocalizedNavigate";
@@ -18,10 +18,6 @@ import { cn } from "@/lib/utils";
 import { removeLanguagePrefix } from "@/utils/localeUtils";
 import { isNavHrefActive } from "./navActive";
 import { useJobsMobileNav } from "./jobsMobileNavContext";
-
-const TabBarLink = ({ href, ...props }: Omit<LinkProps, "to"> & { href: string }) => (
-  <LocalizedLink to={href} {...props} />
-);
 
 function isJobSearchPath(pathname: string): boolean {
   return removeLanguagePrefix(pathname) === "/jobs/search";
@@ -116,36 +112,40 @@ export const MobileTabBar = React.memo(function MobileTabBar({
     [role, t, profilePath],
   );
 
-  const activeHref =
-    navItems.find((item) => isNavHrefActive(item.href, pathname))?.href ??
-    null;
-  const items = React.useMemo(
-    () =>
-      navItems.map((item) => {
-        const isActive = item.href === activeHref && !isMorphCollapsed;
-        const isProfile = item.href === profilePath;
-        return {
-          value: item.href,
-          href: item.href,
-          label: item.label,
-          icon:
-            isProfile && profileImageUrl ? (
-              <img
-                src={profileImageUrl}
-                alt=""
-                className="breneo-tab-avatar"
-                data-active={isActive ? "" : undefined}
-                data-square={role === "employer" ? "" : undefined}
-              />
-            ) : (
-              <item.icon variant={isActive ? "Bold" : "Linear"} />
-            ),
-        };
-      }),
-    [navItems, activeHref, isMorphCollapsed, profilePath, profileImageUrl, role],
+  const activeIndex = navItems.findIndex((item) =>
+    isNavHrefActive(item.href, pathname),
+  );
+  const lensValue = isMorphCollapsed
+    ? undefined
+    : activeIndex >= 0
+      ? activeIndex
+      : undefined;
+
+  const handleTabChange = React.useCallback(
+    (index: number) => {
+      if (isMorphCollapsed) {
+        setIsExpanded(true);
+        return;
+      }
+      const target = navItems[index];
+      if (target) {
+        navigate(target.href);
+      }
+    },
+    [isMorphCollapsed, navItems, navigate],
   );
 
   const themeAttr = resolvedTheme === "dark" ? "dark" : "light";
+  const isDark = themeAttr === "dark";
+  const glassTint = isDark ? "#282828" : "#ffffff";
+  const glassShine = isDark ? 0.55 : 1;
+  const glassShadow = isDark ? 0.5 : 0.35;
+
+  const navWidth = isMorphCollapsed
+    ? "var(--morph-nav-collapsed-w)"
+    : isMorphExpanded
+      ? "var(--morph-nav-expanded-w)"
+      : "calc(var(--breneo-tabs) * var(--breneo-tab-w) + 8px)";
 
   return (
     <div
@@ -168,14 +168,9 @@ export const MobileTabBar = React.memo(function MobileTabBar({
           }
           data-theme={themeAttr}
           style={
-            themeAttr === "light"
-              ? ({
-                  "--lg-edge": "rgb(0 0 0 / 0.45)",
-                  "--lg-shadow": "rgb(25 25 35 / 0.05)",
-                } as React.CSSProperties)
-              : ({
-                  "--lg-shadow": "rgb(0 0 0 / 0.18)",
-                } as React.CSSProperties)
+            {
+              "--breneo-tabs": navItems.length,
+            } as React.CSSProperties
           }
         >
           <div
@@ -188,41 +183,119 @@ export const MobileTabBar = React.memo(function MobileTabBar({
               }
             }}
           >
-            <TabBar
-              aria-label="Main navigation"
+            <GlassSurface
               className="breneo-tab-bar"
               data-theme={themeAttr}
-              link={TabBarLink}
-              value={isMorphCollapsed ? null : activeHref}
-              items={items}
-              style={
-                themeAttr === "light"
-                  ? ({
-                      "--lg-tab-selected": "#19B5FE",
-                      "--lg-edge": "rgb(0 0 0 / 0.45)",
-                      "--lg-shadow": "rgb(25 25 35 / 0.05)",
-                    } as React.CSSProperties)
-                  : ({
-                      "--lg-tab-selected": "#19B5FE",
-                      "--lg-shadow": "rgb(0 0 0 / 0.18)",
-                    } as React.CSSProperties)
-              }
-            />
+              width={navWidth}
+              height={60}
+              borderRadius={30}
+              tint={glassTint}
+              tintOpacity={isDark ? 0.72 : 0.7}
+              frost={7}
+              refraction={1.1}
+              depth={18}
+              zoom={1.04}
+              dispersion={0.15}
+              shine={glassShine}
+              shadow={glassShadow}
+              adaptive={false}
+              intro={false}
+            >
+              <nav
+                aria-label="Main navigation"
+                className="breneo-glass-tabs"
+              >
+                {navItems.map((item, index) => {
+                  const isActive =
+                    index === activeIndex && !isMorphCollapsed;
+                  const isProfile = item.href === profilePath;
+                  return (
+                    <LocalizedLink
+                      key={item.href}
+                      to={item.href}
+                      aria-label={item.label}
+                      aria-current={isActive ? "page" : undefined}
+                      className="breneo-glass-tab"
+                    >
+                      <span className="breneo-glass-tab-icon">
+                        {isProfile && profileImageUrl ? (
+                          <img
+                            src={profileImageUrl}
+                            alt=""
+                            className="breneo-tab-avatar"
+                            data-active={isActive ? "" : undefined}
+                            data-square={role === "employer" ? "" : undefined}
+                          />
+                        ) : (
+                          <item.icon variant={isActive ? "Bold" : "Linear"} />
+                        )}
+                      </span>
+                      <span className="breneo-glass-tab-label">
+                        {item.label}
+                      </span>
+                    </LocalizedLink>
+                  );
+                })}
+              </nav>
+
+              {!isMorphCollapsed && (
+                <GlassLens
+                  control="tabs"
+                  value={lensValue}
+                  onChange={handleTabChange}
+                  inset={4}
+                  tint={isDark ? "rgb(255 255 255 / 0.14)" : "rgb(0 0 0 / 0.06)"}
+                >
+                  <div className="breneo-glass-tabs breneo-glass-tabs--selected">
+                    {navItems.map((item) => {
+                      const isProfile = item.href === profilePath;
+                      return (
+                        <span key={item.href} className="breneo-glass-tab">
+                          <span className="breneo-glass-tab-icon">
+                            {isProfile && profileImageUrl ? (
+                              <img
+                                src={profileImageUrl}
+                                alt=""
+                                className="breneo-tab-avatar"
+                                data-active=""
+                                data-square={
+                                  role === "employer" ? "" : undefined
+                                }
+                              />
+                            ) : (
+                              <item.icon variant="Bold" />
+                            )}
+                          </span>
+                          <span className="breneo-glass-tab-label">
+                            {item.label}
+                          </span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                </GlassLens>
+              )}
+            </GlassSurface>
           </div>
 
-          <Glass
+          <GlassSurface
             className="breneo-morph-search-shell"
             data-theme={themeAttr}
-            style={
-              themeAttr === "light"
-                ? ({
-                    "--lg-edge": "rgb(0 0 0 / 0.45)",
-                    "--lg-shadow": "rgb(25 25 35 / 0.05)",
-                  } as React.CSSProperties)
-                : ({
-                    "--lg-shadow": "rgb(0 0 0 / 0.18)",
-                  } as React.CSSProperties)
-            }
+            width="auto"
+            height={60}
+            borderRadius={30}
+            tint={glassTint}
+            tintOpacity={isDark ? 0.72 : 0.7}
+            frost={7}
+            refraction={1.1}
+            depth={18}
+            zoom={1.04}
+            dispersion={0.15}
+            shine={glassShine}
+            shadow={glassShadow}
+            adaptive={false}
+            intro={false}
+            interactive={isMorphExpanded}
             aria-hidden={!isJobsMorphRoute || undefined}
             onClick={() => {
               if (isMorphExpanded) {
@@ -230,57 +303,62 @@ export const MobileTabBar = React.memo(function MobileTabBar({
               }
             }}
           >
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (isMorphExpanded) {
-                  handleOpenSearchFromBubble();
-                } else {
-                  handleSearchSubmit();
-                }
-              }}
-              aria-label={
-                isMorphExpanded ? t.jobs.searchPlaceholder : t.jobs.search
-              }
-              tabIndex={!isJobsMorphRoute ? -1 : 0}
-              className="breneo-morph-search-icon-btn"
-            >
-              <Search className="h-[19px] w-[19px]" strokeWidth={2} />
-            </button>
-
-            <input
-              ref={searchInputRef}
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleSearchSubmit();
-                }
-              }}
-              placeholder={t.jobs.searchPlaceholder}
-              aria-label={t.jobs.searchPlaceholder}
-              tabIndex={isMorphCollapsed ? 0 : -1}
-              className="breneo-morph-search-input"
-            />
-
-            {pageHandlers?.onOpenFilters ? (
+            <div className="breneo-morph-search-content">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  pageHandlers.onOpenFilters?.();
+                  if (isMorphExpanded) {
+                    handleOpenSearchFromBubble();
+                  } else {
+                    handleSearchSubmit();
+                  }
                 }}
-                aria-label={t.jobs.filters}
-                tabIndex={isMorphCollapsed ? 0 : -1}
-                className="breneo-morph-search-filter-btn"
+                aria-label={
+                  isMorphExpanded ? t.jobs.searchPlaceholder : t.jobs.search
+                }
+                tabIndex={!isJobsMorphRoute ? -1 : 0}
+                className="breneo-morph-search-icon-btn"
               >
-                <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={2} />
+                <Search className="h-[19px] w-[19px]" strokeWidth={2} />
               </button>
-            ) : null}
-          </Glass>
+
+              <input
+                ref={searchInputRef}
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleSearchSubmit();
+                  }
+                }}
+                placeholder={t.jobs.searchPlaceholder}
+                aria-label={t.jobs.searchPlaceholder}
+                tabIndex={isMorphCollapsed ? 0 : -1}
+                className="breneo-morph-search-input"
+              />
+
+              {pageHandlers?.onOpenFilters ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    pageHandlers.onOpenFilters?.();
+                  }}
+                  aria-label={t.jobs.filters}
+                  tabIndex={isMorphCollapsed ? 0 : -1}
+                  className="breneo-morph-search-filter-btn"
+                >
+                  <SlidersHorizontal
+                    className="h-[18px] w-[18px]"
+                    strokeWidth={2}
+                  />
+                </button>
+              ) : null}
+            </div>
+          </GlassSurface>
         </div>
       </div>
     </div>

@@ -468,74 +468,52 @@
   }
 }
 
-/* Glisse mobile tab bar: platform font and smaller icons */
-.breneo-tab-bar.lg-tab-bar[data-icons] {
-  --lg-tab-width: min(72px, calc((100vw - 48px) / var(--lg-tabs)));
-  --lg-glass: rgb(255 255 255 / 0.9);
-  --lg-rim-shine: 0.7;
-  --lg-glass-bend: 0.8;
-  --lg-glass-dispersion: 0.7;
-  --lg-blur: 2px;
-  --lg-tab-idle: #000000;
-  box-shadow:
-    0 2px 8px rgba(0, 0, 0, 0.05),
-    0 6px 18px rgba(0, 0, 0, 0.07);
+/* React Bits GlassSurface mobile tab bar: platform font, icons, and colors */
+.breneo-tab-bar.glass-surface {
+  --breneo-tab-w: min(72px, calc((100vw - 48px) / var(--breneo-tabs, 4)));
+  --breneo-tab-idle: #000000;
+  --breneo-tab-selected: #19B5FE;
+  color: var(--breneo-tab-idle);
+  transition: width var(--morph-duration) var(--morph-ease);
+  will-change: width;
 }
 
-.breneo-tab-bar.lg-tab-bar[data-theme="dark"] {
-  --lg-glass: rgb(40 40 40 / 0.9);
-  --lg-rim-shine: 0.4;
-  --lg-tab-idle: #ffffff;
-  box-shadow:
-    0 2px 8px rgba(0, 0, 0, 0.18),
-    0 6px 18px rgba(0, 0, 0, 0.22);
+.breneo-tab-bar.glass-surface[data-theme="dark"] {
+  --breneo-tab-idle: #ffffff;
+  color: var(--breneo-tab-idle);
 }
 
-/* Glossy top highlight, so the glass reads as glass where live refraction is unsupported (iOS WebKit) */
-.breneo-tab-bar .lg-tab-bar-glass::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgb(255 255 255 / 0.55) 0%,
-    rgb(255 255 255 / 0.12) 45%,
-    rgb(255 255 255 / 0) 60%,
-    rgb(255 255 255 / 0.18) 100%
-  );
-  box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.8),
-    inset 0 -1px 1px rgb(255 255 255 / 0.25);
+.breneo-glass-tabs {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 4px;
 }
 
-.breneo-tab-bar[data-theme="dark"] .lg-tab-bar-glass::after {
-  background: linear-gradient(
-    180deg,
-    rgb(255 255 255 / 0.16) 0%,
-    rgb(255 255 255 / 0.04) 45%,
-    rgb(255 255 255 / 0) 60%,
-    rgb(255 255 255 / 0.06) 100%
-  );
-  box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.22),
-    inset 0 -1px 1px rgb(255 255 255 / 0.08);
-}
-
-.breneo-tab-bar.lg-tab-bar[data-icons] .lg-tab,
-.breneo-tab-bar.lg-tab-bar[data-icons] .lg-tab:hover {
-  color: var(--lg-tab-idle);
-}
-
-.breneo-tab-bar.lg-tab-bar[data-icons] :is(.lg-tab, .lg-tab-copy) {
+.breneo-glass-tab {
+  flex: 0 0 var(--breneo-tab-w);
+  height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-decoration: none;
+  color: var(--breneo-tab-idle);
   font-family: "Mark GEO", sans-serif;
   font-size: 11px;
   font-weight: 600;
   gap: 0;
+  transition:
+    opacity 220ms var(--morph-ease),
+    transform 280ms var(--morph-ease);
 }
 
-.breneo-tab-bar .lg-tab-label {
+.breneo-glass-tabs--selected .breneo-glass-tab {
+  color: var(--breneo-tab-selected);
+}
+
+.breneo-glass-tab-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -547,7 +525,13 @@
   border: 0;
 }
 
-.breneo-tab-bar .lg-tab-icon > svg {
+.breneo-glass-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.breneo-glass-tab-icon > svg {
   width: 22px;
   height: 22px;
 }
@@ -598,84 +582,55 @@
   flex: 0 0 auto;
 }
 
-/* Explicit width on all states so page transitions animate smoothly in both directions */
-.breneo-morph-row .breneo-tab-bar.lg-tab-bar[data-icons] {
-  overflow: visible;
-  will-change: width;
-  transition: width var(--morph-duration) var(--morph-ease);
+.breneo-morph-row:not([data-morph="off"]) .breneo-tab-bar.glass-surface {
+  --breneo-tab-w: calc((var(--morph-nav-expanded-w) - 8px) / var(--breneo-tabs, 4));
 }
 
-.breneo-morph-row[data-morph="off"] .breneo-tab-bar.lg-tab-bar[data-icons] {
-  width: calc(var(--lg-tabs) * var(--lg-tab-width) + 8px);
-}
-
-.breneo-morph-row:not([data-morph="off"]) .breneo-tab-bar.lg-tab-bar[data-icons] {
-  --lg-tab-width: calc((var(--morph-nav-expanded-w) - 8px) / var(--lg-tabs));
-}
-
-.breneo-morph-row[data-morph="collapsed"] .breneo-tab-bar.lg-tab-bar[data-icons] {
-  width: var(--morph-nav-collapsed-w);
+.breneo-morph-row[data-morph="collapsed"] .breneo-tab-bar.glass-surface {
   overflow: hidden;
   cursor: pointer;
 }
 
-.breneo-morph-row[data-morph="expanded"] .breneo-tab-bar.lg-tab-bar[data-icons] {
-  width: var(--morph-nav-expanded-w);
+.breneo-morph-row[data-morph="expanded"] .breneo-tab-bar.glass-surface,
+.breneo-morph-row[data-morph="off"] .breneo-tab-bar.glass-surface {
   overflow: visible;
 }
 
-.breneo-morph-row[data-morph="collapsed"] .breneo-tab-bar .lg-tab-labels {
+.breneo-morph-row[data-morph="collapsed"] .breneo-glass-tabs {
   transform: translateX(
-    calc(-1 * var(--lg-tab-width) + (var(--morph-nav-collapsed-w) - 8px - var(--lg-tab-width)) / 2)
+    calc(-1 * var(--breneo-tab-w) + (var(--morph-nav-collapsed-w) - 8px - var(--breneo-tab-w)) / 2)
   );
   transition: transform var(--morph-duration) var(--morph-ease);
 }
 
-.breneo-morph-row[data-morph="expanded"] .breneo-tab-bar .lg-tab-labels,
-.breneo-morph-row[data-morph="off"] .breneo-tab-bar .lg-tab-labels {
+.breneo-morph-row[data-morph="expanded"] .breneo-glass-tabs,
+.breneo-morph-row[data-morph="off"] .breneo-glass-tabs {
   transform: none;
   transition: transform var(--morph-duration) var(--morph-ease);
 }
 
-.breneo-morph-row .breneo-tab-bar :is(.lg-tab, .lg-tab-copy):not(:nth-child(2)) {
-  transition:
-    opacity 220ms var(--morph-ease),
-    transform 280ms var(--morph-ease);
-}
-
-.breneo-morph-row[data-morph="collapsed"] .breneo-tab-bar :is(.lg-tab, .lg-tab-copy):not(:nth-child(2)) {
+.breneo-morph-row[data-morph="collapsed"] .breneo-glass-tab:not(:nth-child(2)) {
   opacity: 0;
   transform: scale(0.82);
   pointer-events: none;
 }
 
-.breneo-morph-row[data-morph="expanded"] .breneo-tab-bar :is(.lg-tab, .lg-tab-copy):not(:nth-child(2)),
-.breneo-morph-row[data-morph="off"] .breneo-tab-bar :is(.lg-tab, .lg-tab-copy):not(:nth-child(2)) {
+.breneo-morph-row[data-morph="expanded"] .breneo-glass-tab:not(:nth-child(2)),
+.breneo-morph-row[data-morph="off"] .breneo-glass-tab:not(:nth-child(2)) {
   opacity: 1;
   transform: scale(1);
   transition-delay: 50ms;
-}
-
-.breneo-morph-row[data-morph="expanded"] .breneo-tab-bar .lg-tab:not(:nth-child(2)),
-.breneo-morph-row[data-morph="off"] .breneo-tab-bar .lg-tab:not(:nth-child(2)) {
   pointer-events: auto;
 }
 
-/* Search pill / bubble using Glisse Glass with identical tokens & glossy highlight as .breneo-tab-bar */
-.breneo-morph-search-shell.lg-glass {
-  --lg-glass: rgb(255 255 255 / 0.9);
-  --lg-rim-shine: 0.7;
-  --lg-glass-bend: 0.8;
-  --lg-glass-dispersion: 0.7;
-  --lg-blur: 2px;
+/* Search pill / bubble using GlassSurface */
+.breneo-morph-search-shell.glass-surface {
   position: relative;
   display: flex;
   align-items: center;
   flex: 1 1 0%;
   min-width: 60px;
   height: 60px;
-  border-radius: 30px;
-  overflow: hidden;
   color: #000000;
   transform: translateZ(0) scale(1);
   opacity: 1;
@@ -685,53 +640,27 @@
     transform var(--morph-duration) var(--morph-ease),
     min-width var(--morph-duration) var(--morph-ease),
     flex var(--morph-duration) var(--morph-ease);
-  box-shadow:
-    0 2px 8px rgba(0, 0, 0, 0.05),
-    0 6px 18px rgba(0, 0, 0, 0.07);
 }
 
-.breneo-morph-search-shell.lg-glass[data-theme="dark"] {
-  --lg-glass: rgb(40 40 40 / 0.9);
-  --lg-rim-shine: 0.4;
+.breneo-morph-search-shell.glass-surface[data-theme="dark"] {
   color: #ffffff;
-  box-shadow:
-    0 2px 8px rgba(0, 0, 0, 0.18),
-    0 6px 18px rgba(0, 0, 0, 0.22);
 }
 
-/* Match .breneo-tab-bar .lg-tab-bar-glass::after glossy highlight in light mode; keep dark mode free of white reflections */
-.breneo-morph-search-shell.lg-glass::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+.breneo-morph-search-content {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   border-radius: inherit;
-  pointer-events: none;
-  opacity: 1;
-  background: linear-gradient(
-    180deg,
-    rgb(255 255 255 / 0.55) 0%,
-    rgb(255 255 255 / 0.12) 45%,
-    rgb(255 255 255 / 0) 60%,
-    rgb(255 255 255 / 0.18) 100%
-  );
-  box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.8),
-    inset 0 -1px 1px rgb(255 255 255 / 0.25);
 }
 
-.breneo-morph-search-shell.lg-glass[data-theme="dark"]::after {
-  opacity: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.breneo-morph-row[data-morph="off"] .breneo-morph-search-shell.lg-glass {
+.breneo-morph-row[data-morph="off"] .breneo-morph-search-shell.glass-surface {
   flex: 0 0 0px;
   min-width: 0;
   opacity: 0;
   transform: translateZ(0) scale(0.72);
   pointer-events: none;
-  box-shadow: none;
 }
 
 .breneo-morph-row[data-morph="expanded"] .breneo-morph-search-shell {

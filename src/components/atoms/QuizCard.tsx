@@ -19,7 +19,7 @@ function ActionFooter({
         className,
       )}
     >
-      <div className="mx-auto flex w-full max-w-xl items-center gap-3 px-8 pt-10 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:px-5 md:py-4 md:pb-4">
+      <div className="mx-auto flex w-full max-w-xl items-center gap-3 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-5 md:py-3.5">
         {children}
       </div>
     </div>

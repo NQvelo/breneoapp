@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X } from "@/components/icons";
+import { GlassCloseButton } from "@/components/ui/glass-close-button";
 import type { AtomSubmitResult, ContentCard } from "@/api/atoms";
 import { useTranslation } from "@/contexts/LanguageContext";
 import { StoryCard } from "./StoryCard";
@@ -223,15 +223,10 @@ export function StoryContainer({
           activeIndex={activeIndex}
         />
         {onClose ? (
-          <button
-            type="button"
+          <GlassCloseButton
             onClick={onClose}
-            className="absolute right-5 top-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-300 p-0 text-gray-600 transition-colors hover:bg-gray-400 hover:text-gray-800 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-gray-100 md:right-6 md:top-6"
-            aria-label="Close"
-          >
-            <X className="h-3.5 w-3.5" />
-            <span className="sr-only">Close</span>
-          </button>
+            className="absolute right-5 top-5 md:right-6 md:top-6"
+          />
         ) : null}
       </header>
 
