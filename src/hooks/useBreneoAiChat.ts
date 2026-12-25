@@ -8,6 +8,7 @@ import {
   type AiLanguage,
 } from "@/api/ai/breneoAiApi";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { trackEvent } from "@/lib/analytics";
 
 export type VoiceCallState =
   | "idle"
@@ -366,6 +367,10 @@ export function useBreneoAiChat() {
           }),
         );
         void refreshHistory();
+        trackEvent("career_ai_message_sent", {
+          input_mode: mode,
+          message_length: text.length,
+        });
 
         if (mode === "voice") {
           setVoiceReply(result.message.content);
@@ -419,6 +424,9 @@ export function useBreneoAiChat() {
         setVoiceTranscript(res.transcript || res.userMessage.content);
         setVoiceReply(res.assistantMessage.content);
         void refreshHistory();
+        trackEvent("career_ai_message_sent", {
+          input_mode: "voice_blob",
+        });
 
         if (res.audioBase64) {
           await playBase64Audio(res.audioBase64, res.audioMimeType);

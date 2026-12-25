@@ -17,7 +17,9 @@
 #   VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID,
 #   VITE_FIREBASE_APP_ID, VITE_FIREBASE_MEASUREMENT_ID, VITE_FIREBASE_VAPID_KEY
 #
-# Add any other VITE_* your app needs (Supabase, PostHog, etc.) the same way on the Build step.
+# PostHog analytics & session replay:
+#   VITE_PUBLIC_POSTHOG_KEY  = phc_... (public project API key)
+#   VITE_PUBLIC_POSTHOG_HOST = https://eu.i.posthog.com (or project region host)
 
 name: Deploy GitHub Pages
 
@@ -77,6 +79,8 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || secrets.VITE_FIREBASE_APP_ID }}
           VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID || secrets.VITE_FIREBASE_MEASUREMENT_ID }}
           VITE_FIREBASE_VAPID_KEY: ${{ vars.VITE_FIREBASE_VAPID_KEY || secrets.VITE_FIREBASE_VAPID_KEY }}
+          VITE_PUBLIC_POSTHOG_KEY: ${{ vars.VITE_PUBLIC_POSTHOG_KEY || secrets.VITE_PUBLIC_POSTHOG_KEY }}
+          VITE_PUBLIC_POSTHOG_HOST: ${{ vars.VITE_PUBLIC_POSTHOG_HOST || secrets.VITE_PUBLIC_POSTHOG_HOST }}
         run: npm run build
 
       - name: Upload Pages artifact

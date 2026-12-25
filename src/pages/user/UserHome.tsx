@@ -972,7 +972,7 @@ const UserHome = () => {
 
   return (
     <DashboardLayout>
-      <div className="relative isolate flex min-h-[calc(100dvh-9rem)] snap-start snap-always scroll-mt-[68px] flex-col pt-6 md:-mt-6 md:block md:min-h-0">
+      <div className="relative isolate flex min-h-[calc(100dvh-68px)] snap-start snap-always scroll-mt-[68px] flex-col pt-6 md:-mt-6 md:block md:min-h-0">
         {/* Soft airy sky/blue animated mesh gradient with natural wavy top and bottom */}
         <div
           aria-hidden="true"
@@ -1012,7 +1012,7 @@ const UserHome = () => {
         </div>
 
         {/* Mobile scroll-down indicator */}
-        <div className="mt-auto flex justify-center pb-7 pt-1 md:hidden">
+        <div className="mt-auto flex justify-center pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] pt-1 md:hidden">
           <motion.button
             type="button"
             onClick={() =>

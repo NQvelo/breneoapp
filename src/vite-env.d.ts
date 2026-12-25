@@ -38,6 +38,10 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_APP_ID?: string;
   readonly VITE_FIREBASE_MEASUREMENT_ID?: string;
   readonly VITE_FIREBASE_VAPID_KEY?: string;
+  /** PostHog public project API key (phc_...). Never put a personal API key (phx_...) here. */
+  readonly VITE_PUBLIC_POSTHOG_KEY?: string;
+  /** PostHog ingestion host (e.g. https://eu.i.posthog.com). */
+  readonly VITE_PUBLIC_POSTHOG_HOST?: string;
 }
 
 interface ImportMeta {

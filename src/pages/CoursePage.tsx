@@ -34,6 +34,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/contexts/LanguageContext";
 import { recordCoursePageView } from "@/api/academy/courseAnalyticsApi";
+import { trackEvent } from "@/lib/analytics";
 import { ENROLLED_COURSES_QUERY_KEY } from "@/hooks/useEnrolledCourses";
 import { sanitizeCourseDescription } from "@/utils/courseDescription";
 
@@ -194,6 +195,9 @@ const CoursePage = () => {
     if (recordedViewForCourseRef.current === id) return;
     recordedViewForCourseRef.current = id;
     void recordCoursePageView(id);
+    trackEvent("educational_program_viewed", {
+      course_id: id,
+    });
   }, [courseId]);
 
   // Fetch saved courses

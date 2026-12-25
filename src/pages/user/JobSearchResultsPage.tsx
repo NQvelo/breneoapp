@@ -22,6 +22,7 @@ import {
   useMySavedApplications,
 } from "@/hooks/useMyApplications";
 import { toggleSavedJob } from "@/api/jobs/jobApplicationsApi";
+import { trackEvent } from "@/lib/analytics";
 import {
   Search,
   Bookmark,
@@ -324,6 +325,8 @@ const JobSearchResultsPage = () => {
     filtersFromSearchParams(searchParams),
   );
 
+  const lastTrackedSearchRef = useRef<string>("");
+
   // Debug log
   useEffect(() => {
     console.log("🔍 JobSearchResultsPage loaded:", {
@@ -337,6 +340,29 @@ const JobSearchResultsPage = () => {
       "🌐 Job search API: GET /api/me/job-matches/search/",
     );
   }, [searchTerm, page, searchParams, activeFilters, userTopSkills]);
+
+  useEffect(() => {
+    const key = searchParams.toString();
+    if (key === lastTrackedSearchRef.current) return;
+    lastTrackedSearchRef.current = key;
+    const filterCount =
+      activeFilters.countries.length +
+      activeFilters.skills.length +
+      activeFilters.jobTypes.length +
+      (activeFilters.isRemote ? 1 : 0) +
+      (activeFilters.datePosted ? 1 : 0) +
+      (activeFilters.roleCategory?.length ?? 0) +
+      (activeFilters.seniority?.length ?? 0) +
+      (activeFilters.workMode?.length ?? 0) +
+      (activeFilters.company?.length ?? 0) +
+      (activeFilters.locationCountry?.length ?? 0);
+    trackEvent("job_search_performed", {
+      has_query: Boolean(searchTerm.trim()),
+      query_length: searchTerm.trim().length,
+      filter_count: filterCount,
+      page,
+    });
+  }, [searchParams, searchTerm, activeFilters, page]);
 
   const [draftSearch, setDraftSearch] = useState(searchTerm);
   const [pendingFilters, setPendingFilters] = useState<JobFilters>(() =>

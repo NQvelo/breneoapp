@@ -103,6 +103,7 @@ import {
 } from "@/hooks/useMyApplications";
 import { saveJob as saveJobApplication, unsaveJob } from "@/api/jobs/jobApplicationsApi";
 import { markExternalApplyStarted } from "@/lib/pendingExternalApply";
+import { trackEvent } from "@/lib/analytics";
 import {
   getExplicitEmployerApplyUrl,
   jobSupportsInAppApply,
@@ -139,6 +140,7 @@ const JobDetailPage = () => {
   const [isSavingSkill, setIsSavingSkill] = useState(false);
   const mainContentRef = React.useRef<HTMLDivElement>(null);
   const selectedSkillsInitedForJobRef = React.useRef<string | null>(null);
+  const trackedJobViewRef = React.useRef<string | null>(null);
 
   // Fetch job details using the job service
   const {
@@ -188,6 +190,18 @@ const JobDetailPage = () => {
     useMyApplications(!!user);
   const appliedJobIds = myApplications?.appliedJobIds;
   const applicationJobId = jobDetail?.id ?? jobDetail?.job_id ?? jobId ?? "";
+
+  useEffect(() => {
+    if (!jobDetail || !applicationJobId) return;
+    const key = String(applicationJobId);
+    if (trackedJobViewRef.current === key) return;
+    trackedJobViewRef.current = key;
+    trackEvent("job_detail_viewed", {
+      job_id: key,
+      company_name: jobDetail.employer_name || undefined,
+      is_external: !jobSupportsInAppApply(jobDetail),
+    });
+  }, [jobDetail, applicationJobId]);
 
   // Handle scroll detection for fixed bottom bar
   useEffect(() => {

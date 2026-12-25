@@ -22,6 +22,7 @@ import {
   removeLanguagePrefix,
 } from "@/utils/localeUtils";
 import { applyOnboardingAnswers } from "@/onboarding/onboardingAnswers";
+import { identifyUser, resetAnalytics, trackEvent } from "@/lib/analytics";
 interface User {
   id: number | string; // Allow both number and string IDs
   username?: string; // Make optional since profile might not have username
@@ -556,6 +557,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }
 
           setUser(userData);
+          if (userData.id) {
+            identifyUser(userData.id, {
+              user_type: userData.user_type || "user",
+            });
+          }
           if (userData.user_type === "academy") {
             setEmployerDisplay(null);
             apiClient
@@ -1026,6 +1032,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
 
       setUser(userData);
+      if (userData.id) {
+        identifyUser(userData.id, {
+          user_type: userData.user_type || "user",
+        });
+      }
+      trackEvent("user_logged_in", {
+        user_type: userData.user_type || "user",
+      });
 
       if ((userData.user_type || "user") === "user") {
         try {
@@ -1129,6 +1143,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         password,
       });
 
+      trackEvent("user_registered");
       navigate("/auth/email-verification");
     } catch (err) {
       console.error("Registration failed:", err);
@@ -1138,6 +1153,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   // --- Logout function ---
   const logout = () => {
+    trackEvent("user_logged_out");
+    resetAnalytics();
     TokenManager.clearTokens();
     setUser(null);
     setAcademyDisplay(null);

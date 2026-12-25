@@ -15,6 +15,7 @@ import {
   useMyApplications,
 } from "@/hooks/useMyApplications";
 import { useTranslation } from "@/contexts/LanguageContext";
+import { trackEvent } from "@/lib/analytics";
 
 function jobIdIsApplied(
   jobId: string,
@@ -71,6 +72,10 @@ export function JobApplyButton({
   const applyMutation = useMutation({
     mutationFn: () => applyToJob(jobId),
     onSuccess: () => {
+      trackEvent("job_application_submitted", {
+        job_id: String(jobId),
+        method: "in_app",
+      });
       toast.success(t.jobs.applied);
       invalidateApps();
     },
@@ -104,7 +109,13 @@ export function JobApplyButton({
           href={externalUrl}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={onExternalApplyClick}
+          onClick={() => {
+            trackEvent("job_application_started", {
+              job_id: String(jobId),
+              method: "external",
+            });
+            onExternalApplyClick?.();
+          }}
         >
           {t.jobs.apply}
           <ExternalLink

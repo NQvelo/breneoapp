@@ -29,6 +29,7 @@ import {
   hasPendingExternalApply,
 } from "@/lib/pendingExternalApply";
 import { useTranslation } from "@/contexts/LanguageContext";
+import { trackEvent } from "@/lib/analytics";
 
 interface ExternalApplyConfirmDialogProps {
   jobId: string;
@@ -88,6 +89,10 @@ export function ExternalApplyConfirmDialog({
   const confirmMutation = useMutation({
     mutationFn: () => confirmExternalApplication(jobId),
     onSuccess: () => {
+      trackEvent("job_application_submitted", {
+        job_id: String(jobId),
+        method: "external_confirmed",
+      });
       clearPendingExternalApply();
       setOpen(false);
       toast.success(t.jobs.applied);

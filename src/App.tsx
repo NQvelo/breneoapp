@@ -10,6 +10,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router-dom";
+import { PostHogPageViewTracker } from "@/components/analytics/PostHogPageViewTracker";
 import { IosPwaInstallGuideModal } from "@/components/common/IosPwaInstallGuideModal";
 import { PwaPullToRefresh } from "@/components/common/PwaPullToRefresh";
 import { AuthProvider } from "./contexts/AuthContext";
@@ -44,6 +45,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster position="bottom-right" richColors closeButton />
       <BrowserRouter>
+        <PostHogPageViewTracker />
         <FontSizeProvider>
           <LanguageProvider>
             <AuthProvider>
