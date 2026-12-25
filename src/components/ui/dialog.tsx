@@ -2,7 +2,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "@/components/icons";
 
-import { Button } from "@/components/ui/button";
+import { GlassCloseButton } from "@/components/ui/glass-close-button";
 import { cn } from "@/lib/utils";
 
 const Dialog = DialogPrimitive.Root;
@@ -44,15 +44,7 @@ const DialogContent = React.forwardRef<
     >
       {children}
       <DialogPrimitive.Close asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Close"
-          className="absolute right-6 top-6 text-black hover:text-black dark:text-white dark:hover:text-white"
-        >
-          <X className="h-5 w-5" />
-        </Button>
+        <GlassCloseButton className="absolute right-5 top-5" />
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>

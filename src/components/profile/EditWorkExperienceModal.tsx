@@ -6,6 +6,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { GlassCloseButton } from "@/components/ui/glass-close-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -473,17 +474,10 @@ export function EditWorkExperienceModal({
             Edit work experience
           </SheetTitle>
           <div className="pointer-events-auto flex items-center gap-2 shrink-0 ml-auto">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="shrink-0"
+            <GlassCloseButton
               onClick={() => onOpenChange(false)}
               disabled={saving}
-              aria-label="Close"
-            >
-              <X className="h-5 w-5 text-black dark:text-white" />
-            </Button>
+            />
           </div>
         </SheetHeader>
         <form

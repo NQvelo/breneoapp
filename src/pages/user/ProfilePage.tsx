@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import OptimizedAvatar from "@/components/ui/OptimizedAvatar";
 import { CompanyLogo } from "@/components/jobs/CompanyLogo";
 import { Button } from "@/components/ui/button";
+import { GlassCloseButton } from "@/components/ui/glass-close-button";
 import {
   Edit,
   Phone,
@@ -3117,16 +3118,10 @@ const ProfilePage = () => {
           <SheetHeader>
             <SheetTitle className="flex-1 min-w-0">Edit About Me</SheetTitle>
             <div className="flex items-center gap-2 shrink-0 ml-auto">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="shrink-0"
+              <GlassCloseButton
                 onClick={() => setIsAboutMeModalOpen(false)}
                 disabled={updatingAboutMe}
-                aria-label="Cancel"
-              >
-                <X className="h-5 w-5 text-black dark:text-white" />
-              </Button>
+              />
             </div>
           </SheetHeader>
           <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pb-4">
@@ -3142,14 +3137,33 @@ const ProfilePage = () => {
               />
             </div>
           </div>
-          <div className="shrink-0 -mx-4 px-8 pt-3 pb-[calc(2rem+env(safe-area-inset-bottom))] md:-mx-8 md:px-8 md:pb-5 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-[#181818]">
-            <Button
-              onClick={handleSaveAboutMe}
-              disabled={updatingAboutMe}
-              className="w-full"
-            >
-              {updatingAboutMe ? "Saving..." : "Save Changes"}
-            </Button>
+          <div className="shrink-0 -mx-4 px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:-mx-8 md:px-6 md:pt-3 md:pb-3.5 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-[#181818]">
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsAboutMeModalOpen(false)}
+                disabled={updatingAboutMe}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSaveAboutMe}
+                disabled={updatingAboutMe}
+              >
+                {updatingAboutMe ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save"
+                )}
+              </Button>
+            </div>
           </div>
         </SheetContent>
       </Sheet>

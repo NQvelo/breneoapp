@@ -6,6 +6,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { GlassCloseButton } from "@/components/ui/glass-close-button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, X } from "@/components/icons";
@@ -140,16 +141,7 @@ export function EditSkillsModal({
             Edit skills
           </SheetTitle>
           <div className="pointer-events-auto flex items-center gap-2 shrink-0 ml-auto">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="shrink-0"
-              onClick={() => onOpenChange(false)}
-              aria-label="Close"
-            >
-              <X className="h-5 w-5 text-black dark:text-white" />
-            </Button>
+            <GlassCloseButton onClick={() => onOpenChange(false)} />
           </div>
         </SheetHeader>
         <div className="flex flex-col flex-1 min-h-0">

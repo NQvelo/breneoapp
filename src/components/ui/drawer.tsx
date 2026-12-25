@@ -2,7 +2,7 @@ import * as React from "react";
 import { Drawer as DrawerPrimitive } from "vaul";
 import { X } from "@/components/icons";
 
-import { Button } from "@/components/ui/button";
+import { GlassCloseButton } from "@/components/ui/glass-close-button";
 import { cn } from "@/lib/utils";
 
 const Drawer = ({
@@ -73,18 +73,11 @@ const DrawerHeader = ({
   >
     <div className="flex-1">{children}</div>
     <DrawerClose asChild>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label="Close"
+      <GlassCloseButton
         className={cn(
-          "text-black hover:text-black dark:text-white dark:hover:text-white",
           closeButtonPosition === "top-right" && "absolute right-4 top-4",
         )}
-      >
-        <X className="h-5 w-5" />
-      </Button>
+      />
     </DrawerClose>
   </div>
 );

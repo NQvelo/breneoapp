@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { useMobile } from "@/hooks/use-mobile";
 import OptimizedAvatar from "@/components/ui/OptimizedAvatar";
 import { Button } from "@/components/ui/button";
+import { GlassCloseButton } from "@/components/ui/glass-close-button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Drawer,
@@ -1226,16 +1227,10 @@ const AcademyProfilePage = () => {
             >
               {isSubmitting ? "Saving..." : "Save Changes"}
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="shrink-0"
+            <GlassCloseButton
               onClick={() => setIsAboutOpen(false)}
               disabled={isSubmitting}
-              aria-label="Cancel"
-            >
-              <X className="h-5 w-5 text-black dark:text-white" />
-            </Button>
+            />
           </div>
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
