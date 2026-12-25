@@ -5,7 +5,6 @@ import {
   Clock,
   Loader2,
   Mic,
-  Minus,
   Plus,
   RotateCcw,
   Square,
@@ -13,6 +12,9 @@ import {
   Volume2,
   X,
 } from "@/components/icons";
+import { Button as GlisseButton } from "glisse";
+import { useTheme } from "next-themes";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -144,9 +146,17 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
     onSendMessage(text);
   };
 
+  const { user } = useAuth();
+  const userName = user?.first_name?.trim() || user?.username?.trim() || "";
   const prompts = SUGGESTED_PROMPTS[lang];
   const greetingTitle =
-    lang === "ka" ? "გამარჯობა, მე ვარ Breneo AI" : "Hi, I'm Breneo AI";
+    lang === "ka"
+      ? userName
+        ? `გამარჯობა, ${userName}`
+        : "გამარჯობა"
+      : userName
+        ? `Hello, ${userName}`
+        : "Hello";
   const greetingSubtitle =
     lang === "ka"
       ? "დამისვი კითხვა კარიერის, CV-ის, ვაკანსიების ან გასაუბრების შესახებ."
@@ -169,26 +179,42 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
             ? "დააჭირე მიკროფონს სასაუბროდ"
             : "Tap the microphone to start speaking";
 
+  const { resolvedTheme } = useTheme();
+  const themeAttr = resolvedTheme === "dark" ? "dark" : "light";
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-white text-foreground dark:bg-[#242424]">
       {/* Shared AI Header */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
+      <header
+        data-theme={themeAttr}
+        style={
+          themeAttr === "light"
+            ? ({ "--lg-edge": "rgb(0 0 0 / 0.16)" } as React.CSSProperties)
+            : undefined
+        }
+        className="flex shrink-0 items-center justify-between gap-2 bg-gradient-to-b from-white to-transparent px-4 py-3 dark:from-[#242424] dark:to-transparent"
+      >
         <div className="flex min-w-0 items-center gap-2.5">
           {view !== "chat" ? (
-            <Button
+            <GlisseButton
               type="button"
-              variant="ghost"
-              size="icon"
+              variant="glass"
+              icon={<ArrowLeft className="h-4 w-4" />}
               onClick={() => onViewChange("chat")}
               aria-label={lang === "ka" ? "უკან" : "Back to chat"}
-              className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
+              className="!h-10 !w-10 !p-0 shrink-0"
+            />
           ) : (
-            <BreneoAiIllustration
-              animated={false}
-              className="h-8 w-8 rounded-full border border-border/60"
+            <GlisseButton
+              type="button"
+              variant="glass"
+              icon={<Clock className="h-4 w-4" />}
+              onClick={() => onViewChange("history")}
+              aria-label={
+                lang === "ka" ? "საუბრების ისტორია" : "Conversation history"
+              }
+              title={lang === "ka" ? "ისტორია" : "History"}
+              className="!h-10 !w-10 !p-0 shrink-0"
             />
           )}
           <div className="min-w-0">
@@ -209,63 +235,30 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() =>
-              onViewChange(view === "history" ? "chat" : "history")
-            }
-            aria-label={
-              lang === "ka" ? "საუბრების ისტორია" : "Conversation history"
-            }
-            title={lang === "ka" ? "ისტორია" : "History"}
-            className={cn(
-              "h-8 w-8 rounded-full text-muted-foreground hover:text-foreground",
-              view === "history" && "bg-muted text-foreground",
-            )}
-          >
-            <Clock className="h-4 w-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              onNewChat();
-              onViewChange("chat");
-            }}
-            aria-label={lang === "ka" ? "ახალი ჩატი" : "New conversation"}
-            title={lang === "ka" ? "ახალი ჩატი" : "New chat"}
-            className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
-          {onMinimize && !isMobile ? (
-            <Button
+        <div className="flex shrink-0 items-center gap-1.5">
+          {messages.length > 0 ? (
+            <GlisseButton
               type="button"
-              variant="ghost"
-              size="icon"
-              onClick={onMinimize}
-              aria-label={lang === "ka" ? "ჩაკეცვა" : "Minimize"}
-              title={lang === "ka" ? "ჩაკეცვა" : "Minimize"}
-              className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
-            >
-              <Minus className="h-4 w-4" />
-            </Button>
+              variant="glass"
+              icon={<Plus className="h-4 w-4" />}
+              onClick={() => {
+                onNewChat();
+                onViewChange("chat");
+              }}
+              aria-label={lang === "ka" ? "ახალი ჩატი" : "New conversation"}
+              title={lang === "ka" ? "ახალი ჩატი" : "New chat"}
+              className="!h-10 !w-10 !p-0 shrink-0"
+            />
           ) : null}
-          <Button
+          <GlisseButton
             type="button"
-            variant="ghost"
-            size="icon"
+            variant="glass"
+            icon={<X className="h-4 w-4" />}
             onClick={onClose}
             aria-label={lang === "ka" ? "დახურვა" : "Close"}
             title={lang === "ka" ? "დახურვა" : "Close"}
-            className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+            className="!h-10 !w-10 !p-0 shrink-0"
+          />
         </div>
       </header>
 
@@ -483,7 +476,7 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
                   className="h-24 w-24"
                   label="Breneo AI"
                 />
-                <h3 className="mt-3 text-base font-semibold text-foreground">
+                <h3 className="mt-3 text-xl font-semibold text-foreground">
                   {greetingTitle}
                 </h3>
                 <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
@@ -608,7 +601,7 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
           <form
             onSubmit={handleSubmit}
             className={cn(
-              "shrink-0 border-t border-border bg-white px-4 pt-2.5 dark:bg-[#242424]",
+              "shrink-0 bg-gradient-to-t from-white via-white/80 to-transparent px-4 pt-2.5 dark:from-[#242424] dark:via-[#242424]/80 dark:to-transparent",
               isMobile
                 ? "pb-[calc(2rem+env(safe-area-inset-bottom))]"
                 : "pb-3",

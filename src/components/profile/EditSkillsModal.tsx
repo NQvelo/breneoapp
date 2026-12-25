@@ -133,15 +133,17 @@ export function EditSkillsModal({
       <SheetContent
         side="rightProfile"
         overlayClassName="backdrop-blur-sm bg-black/20 dark:bg-black/40"
-        className="flex flex-col h-full overflow-hidden px-4 pt-6 pb-0 md:px-8 md:pt-8 md:pb-0 bg-white dark:bg-[#181818]"
+        className="flex flex-col h-full overflow-hidden p-0 gap-0 bg-white dark:bg-[#181818]"
       >
-        <SheetHeader>
-          <SheetTitle className="flex-1 min-w-0">Edit skills</SheetTitle>
-          <div className="flex items-center gap-2 shrink-0 ml-auto">
+        <SheetHeader className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-3 pb-7 md:px-6 md:pt-3.5 md:pb-8 bg-gradient-to-b from-white from-45% via-white/85 via-75% to-transparent dark:from-[#181818] dark:from-45% dark:via-[#181818]/85 dark:via-75% dark:to-transparent">
+          <SheetTitle className="pointer-events-auto flex-1 min-w-0">
+            Edit skills
+          </SheetTitle>
+          <div className="pointer-events-auto flex items-center gap-2 shrink-0 ml-auto">
             <Button
               type="button"
               variant="ghost"
-              size="icon"
+              size="icon-sm"
               className="shrink-0"
               onClick={() => onOpenChange(false)}
               aria-label="Close"
@@ -151,7 +153,7 @@ export function EditSkillsModal({
           </div>
         </SheetHeader>
         <div className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pb-4">
+          <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-20 pb-4 md:px-6 md:pt-20 space-y-4">
             {error && (
               <p className="text-sm text-destructive font-medium">{error}</p>
             )}
@@ -222,14 +224,24 @@ export function EditSkillsModal({
               )}
             </div>
           </div>
-          <div className="shrink-0 -mx-4 px-8 pt-3 pb-[calc(2rem+env(safe-area-inset-bottom))] md:-mx-8 md:px-8 md:pb-5 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-[#181818]">
-            <Button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              className="w-full"
-            >
-              Done
-            </Button>
+          <div className="shrink-0 px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-6 md:pt-3 md:pb-3.5 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-[#181818]">
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+              >
+                Done
+              </Button>
+            </div>
           </div>
         </div>
       </SheetContent>

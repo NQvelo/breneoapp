@@ -471,7 +471,7 @@
 /* Glisse mobile tab bar: platform font and smaller icons */
 .breneo-tab-bar.lg-tab-bar[data-icons] {
   --lg-tab-width: min(72px, calc((100vw - 48px) / var(--lg-tabs)));
-  --lg-glass: rgb(255 255 255 / 0.68);
+  --lg-glass: rgb(255 255 255 / 0.9);
   --lg-rim-shine: 0.7;
   --lg-glass-bend: 0.8;
   --lg-glass-dispersion: 0.7;
@@ -483,7 +483,7 @@
 }
 
 .breneo-tab-bar.lg-tab-bar[data-theme="dark"] {
-  --lg-glass: rgb(40 40 40 / 0.72);
+  --lg-glass: rgb(40 40 40 / 0.9);
   --lg-rim-shine: 0.4;
   --lg-tab-idle: #ffffff;
   box-shadow:
@@ -663,7 +663,7 @@
 
 /* Search pill / bubble using Glisse Glass with identical tokens & glossy highlight as .breneo-tab-bar */
 .breneo-morph-search-shell.lg-glass {
-  --lg-glass: rgb(255 255 255 / 0.68);
+  --lg-glass: rgb(255 255 255 / 0.9);
   --lg-rim-shine: 0.7;
   --lg-glass-bend: 0.8;
   --lg-glass-dispersion: 0.7;
@@ -679,7 +679,7 @@
   color: #000000;
   transform: translateZ(0) scale(1);
   opacity: 1;
-  will-change: transform, opacity, flex-grow, min-width, width;
+  will-change: transform, opacity, flex-grow, min-width;
   transition:
     opacity 260ms var(--morph-ease),
     transform var(--morph-duration) var(--morph-ease),
@@ -691,7 +691,7 @@
 }
 
 .breneo-morph-search-shell.lg-glass[data-theme="dark"] {
-  --lg-glass: rgb(40 40 40 / 0.72);
+  --lg-glass: rgb(40 40 40 / 0.9);
   --lg-rim-shine: 0.4;
   color: #ffffff;
   box-shadow:
@@ -728,7 +728,6 @@
 .breneo-morph-row[data-morph="off"] .breneo-morph-search-shell.lg-glass {
   flex: 0 0 0px;
   min-width: 0;
-  width: 0;
   opacity: 0;
   transform: translateZ(0) scale(0.72);
   pointer-events: none;

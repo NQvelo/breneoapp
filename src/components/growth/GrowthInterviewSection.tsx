@@ -1,10 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { profileApi } from "@/api/profile";
-import {
-  JobAiInterviewIllustration,
-  buildAiInterviewStartPath,
-} from "@/components/jobs/JobAiInterviewHeaderBox";
+import { useBreneoAi } from "@/components/ai/BreneoAiContext";
+import { JobAiInterviewIllustration } from "@/components/jobs/JobAiInterviewHeaderBox";
 import { MessageSquare, Video } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,8 +20,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useTranslation } from "@/contexts/LanguageContext";
-import { useLocalizedNavigate } from "@/hooks/useLocalizedNavigate";
+import { useLanguage, useTranslation } from "@/contexts/LanguageContext";
 import { useMobile } from "@/hooks/use-mobile";
 import {
   matchInterviewRoles,
@@ -132,7 +129,8 @@ const interviewActionClass =
 
 export function GrowthInterviewSection() {
   const t = useTranslation();
-  const navigate = useLocalizedNavigate();
+  const { language } = useLanguage();
+  const { openAiWithPrompt } = useBreneoAi();
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const { data: cvSignals, isLoading } = useQuery({
     queryKey: ["growthInterviewCv"],
@@ -179,11 +177,13 @@ export function GrowthInterviewSection() {
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() =>
-                          navigate(
-                            buildAiInterviewStartPath(title, null, roleId, "text"),
-                          )
-                        }
+                        onClick={() => {
+                          const prompt =
+                            language === "ka"
+                              ? `მოდი ჩავატაროთ იმიტირებული გასაუბრება ${title} პოზიციისთვის. დამისვი რამდენიმე ინტერვიუს კითხვა.`
+                              : `Let's do a mock interview for the ${title} role. Please ask me some interview questions.`;
+                          openAiWithPrompt(prompt);
+                        }}
                         className={interviewActionClass}
                       >
                         <MessageSquare className="h-4 w-4" />

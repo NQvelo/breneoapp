@@ -108,6 +108,8 @@ import type { JobDetail } from "@/api/jobs/types";
 import { normalizeSkillName as normalizeSkillForMatching } from "@/services/matching";
 import { matchJobAsShownOnJobPost } from "@/utils/displayedJobMatch";
 import { experienceFromWorkHistory } from "@/utils/userWorkExperience";
+import { normalizeJobType } from "@/utils/cvProfileSync";
+import { formatProfileDateRange } from "@/utils/profileDateFormat";
 import { profileApi } from "@/api/profile";
 import type {
   EducationEntry,
@@ -2224,7 +2226,13 @@ const ProfilePage = () => {
                 <p className="text-sm text-gray-500">No education added yet.</p>
               ) : (
                 <div className="relative">
-                  {educations.map((entry, index) => (
+                  {educations.map((entry, index) => {
+                    const dateRange = formatProfileDateRange(
+                      entry.start_date,
+                      entry.end_date,
+                      entry.is_current,
+                    );
+                    return (
                     <div key={entry.id} className="flex gap-4 pb-6 last:pb-0">
                       <div className="flex flex-col items-center">
                         <div className="h-3 w-3 rounded-full bg-[#36B0E3] shrink-0" />
@@ -2233,14 +2241,11 @@ const ProfilePage = () => {
                         )}
                       </div>
                       <div className="flex-1 min-w-0 pt-0.5">
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">
-                          {entry.start_date}
-                          {entry.is_current
-                            ? " → Present"
-                            : entry.end_date
-                              ? ` → ${entry.end_date}`
-                              : ""}
-                        </p>
+                        {dateRange && (
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">
+                            {dateRange}
+                          </p>
+                        )}
                         <p className="font-bold text-gray-900 dark:text-gray-100">
                           {entry.school_name}
                         </p>
@@ -2253,7 +2258,8 @@ const ProfilePage = () => {
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </CardContent>
@@ -2284,7 +2290,16 @@ const ProfilePage = () => {
                 </p>
               ) : (
                 <div className="relative">
-                  {workExperiences.map((entry, index) => (
+                  {workExperiences.map((entry, index) => {
+                    const dateRange = formatProfileDateRange(
+                      entry.start_date,
+                      entry.end_date,
+                      entry.is_current,
+                    );
+                    const meta = [normalizeJobType(entry.job_type), entry.location]
+                      .filter(Boolean)
+                      .join(" · ");
+                    return (
                     <div key={entry.id} className="flex gap-4 pb-6 last:pb-0">
                       <div className="flex flex-col items-center">
                         <div className="h-3 w-3 rounded-full bg-[#36B0E3] shrink-0" />
@@ -2293,23 +2308,26 @@ const ProfilePage = () => {
                         )}
                       </div>
                       <div className="flex-1 min-w-0 pt-0.5">
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">
-                          {entry.start_date}
-                          {entry.is_current
-                            ? " → Present"
-                            : entry.end_date
-                              ? ` → ${entry.end_date}`
-                              : ""}
-                        </p>
+                        {dateRange && (
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">
+                            {dateRange}
+                          </p>
+                        )}
                         <p className="font-bold text-gray-900 dark:text-gray-100">
                           {entry.company}
                         </p>
                         <p className="text-sm text-gray-600 dark:text-gray-300">
                           {entry.job_title}
                         </p>
+                        {meta && (
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                            {meta}
+                          </p>
+                        )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </CardContent>

@@ -20,6 +20,7 @@ import { useLanguage, useTranslation } from "@/contexts/LanguageContext";
 import { PROFILE_GATE_QUERY_KEY } from "@/hooks/useNeedsProfileForMatching";
 import { cn } from "@/lib/utils";
 import { getLocalizedPath } from "@/utils/localeUtils";
+import { syncCvDatesAndJobType } from "@/utils/cvProfileSync";
 
 const WELCOME_ILLUSTRATION_LIGHT = "/lovable-uploads/profile-welcome-light.png";
 const WELCOME_ILLUSTRATION_DARK = "/lovable-uploads/profile-welcome-dark.png";
@@ -81,6 +82,7 @@ export function DashboardProfileWelcome() {
       if (fresh?.resume) {
         queryClient.setQueryData(["myResume", user?.id], fresh);
       }
+      await syncCvDatesAndJobType(fresh?.resume ?? parsed).catch(() => undefined);
       await refreshUser().catch(() => undefined);
       await queryClient.invalidateQueries({ queryKey: ["profile"] });
       await queryClient.invalidateQueries({ queryKey: ["profileSkills"] });

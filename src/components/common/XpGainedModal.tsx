@@ -5,7 +5,6 @@ import {
   useUserXp,
   XP_PER_ATOM_COMPLETION,
   XP_PER_COURSE_ENROLLMENT,
-  XP_PER_JOB_APPLICATION,
 } from "@/hooks/useUserXp";
 import {
   animate,
@@ -32,7 +31,7 @@ import {
 } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { useMobile } from "@/hooks/use-mobile";
-import { Briefcase, GraduationCap, Zap } from "@/components/icons";
+import { GraduationCap, Zap } from "@/components/icons";
 
 const STORAGE_KEY_PREFIX = "xp_last_seen_counts";
 
@@ -127,7 +126,6 @@ function AnimatedXpValue({ value }: { value: number }) {
 }
 
 interface XpCounts {
-  jobApplicationsCount: number;
   courseEnrollmentsCount: number;
   atomCompletionsCount: number;
 }
@@ -137,10 +135,7 @@ const readCounts = (key: string): XpCounts | null => {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<XpCounts>;
-    if (
-      typeof parsed.jobApplicationsCount !== "number" ||
-      typeof parsed.courseEnrollmentsCount !== "number"
-    ) {
+    if (typeof parsed.courseEnrollmentsCount !== "number") {
       return null;
     }
     // Backfill atomCompletionsCount for older stored values
@@ -186,7 +181,6 @@ export function XpGainedModal() {
 
   const {
     xp,
-    jobApplicationsCount,
     courseEnrollmentsCount,
     atomCompletionsCount,
     isReady,
@@ -199,7 +193,6 @@ export function XpGainedModal() {
     if (!enabled || !isReady || !storageKey) return;
 
     const current = {
-      jobApplicationsCount,
       courseEnrollmentsCount,
       atomCompletionsCount,
     };
@@ -207,10 +200,6 @@ export function XpGainedModal() {
     writeCounts(storageKey, current);
     if (!seen) return;
 
-    const newJobs = Math.max(
-      0,
-      current.jobApplicationsCount - seen.jobApplicationsCount,
-    );
     const newCourses = Math.max(
       0,
       current.courseEnrollmentsCount - seen.courseEnrollmentsCount,
@@ -219,13 +208,12 @@ export function XpGainedModal() {
       0,
       current.atomCompletionsCount - seen.atomCompletionsCount,
     );
-    if (newJobs === 0 && newCourses === 0 && newAtoms === 0) return;
+    if (newCourses === 0 && newAtoms === 0) return;
 
     const stillOpen = openRef.current;
     setGained((prev) => {
       const base = stillOpen ? prev : null;
       return {
-        jobApplicationsCount: (base?.jobApplicationsCount ?? 0) + newJobs,
         courseEnrollmentsCount:
           (base?.courseEnrollmentsCount ?? 0) + newCourses,
         atomCompletionsCount:
@@ -238,35 +226,19 @@ export function XpGainedModal() {
     enabled,
     isReady,
     storageKey,
-    jobApplicationsCount,
     courseEnrollmentsCount,
     atomCompletionsCount,
   ]);
 
   if (!enabled) return null;
 
-  const jobsXp = (gained?.jobApplicationsCount ?? 0) * XP_PER_JOB_APPLICATION;
   const coursesXp =
     (gained?.courseEnrollmentsCount ?? 0) * XP_PER_COURSE_ENROLLMENT;
   const atomsXp =
     (gained?.atomCompletionsCount ?? 0) * XP_PER_ATOM_COMPLETION;
-  const gainedXp = jobsXp + coursesXp + atomsXp;
+  const gainedXp = coursesXp + atomsXp;
 
   const rows = [
-    gained && gained.jobApplicationsCount > 0
-      ? {
-          key: "jobs",
-          icon: Briefcase,
-          label:
-            gained.jobApplicationsCount === 1
-              ? t.xpGained.jobApplication
-              : t.xpGained.jobApplications.replace(
-                  "{count}",
-                  String(gained.jobApplicationsCount),
-                ),
-          xp: jobsXp,
-        }
-      : null,
     gained && gained.courseEnrollmentsCount > 0
       ? {
           key: "courses",

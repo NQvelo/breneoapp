@@ -1162,9 +1162,7 @@ export const en = {
   // XP earned notice
   xpGained: {
     title: "You earned {xp} XP!",
-    subtitle: "Keep going — every application and course moves you forward.",
-    jobApplication: "Applied to a job",
-    jobApplications: "Applied to {count} jobs",
+    subtitle: "Keep going — every course and quiz moves you forward.",
     courseEnrollment: "Enrolled in a course",
     courseEnrollments: "Enrolled in {count} courses",
     atomCompletion: "Completed a quiz",

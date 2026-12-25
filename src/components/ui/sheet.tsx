@@ -76,7 +76,7 @@ const SheetContent = React.forwardRef<
       />
       <SheetPrimitive.Content
         ref={ref}
-        className={cn(sheetVariants({ side }), "max-md:!bg-white", className)}
+        className={cn(sheetVariants({ side }), "max-md:!bg-white dark:max-md:!bg-[#181818]", className)}
         {...props}
       >
         {children}

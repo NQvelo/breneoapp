@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2, Plus, Trash2, X, ChevronDown } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { MonthYearPicker } from "@/components/profile/MonthYearPicker";
+import { DEFAULT_JOB_TYPE, normalizeJobType } from "@/utils/cvProfileSync";
 import type {
   WorkExperienceEntry,
   WorkExperiencePayload,
@@ -124,12 +125,27 @@ function LocationInput({
   const [open, setOpen] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const isFocusedRef = useRef(false);
+  const hasTypedRef = useRef(false);
+  const requestIdRef = useRef(0);
+
+  const cancelPendingSearch = useCallback(() => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    requestIdRef.current += 1;
+    setLoading(false);
+  }, []);
 
   const fetchSuggestions = useCallback(async (query: string) => {
-    if (query.length < MIN_CHARS_FOR_SUGGESTIONS) {
+    if (query.length < MIN_CHARS_FOR_SUGGESTIONS || !isFocusedRef.current) {
       setSuggestions([]);
+      setOpen(false);
       return;
     }
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -145,24 +161,35 @@ function LocationInput({
         },
       });
       const data = await res.json();
+      if (requestId !== requestIdRef.current || !isFocusedRef.current) return;
       const formatted = (data as unknown[]).map((p: unknown) =>
         formatLocationSuggestion(p as Parameters<typeof formatLocationSuggestion>[0])
       );
       setSuggestions(formatted);
-      setOpen(true);
+      setOpen(formatted.length > 0);
     } catch {
-      setSuggestions([]);
+      if (requestId === requestIdRef.current) {
+        setSuggestions([]);
+        setOpen(false);
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
+    if (!hasTypedRef.current || !isFocusedRef.current) {
+      return;
+    }
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const q = value.trim();
     if (q.length < MIN_CHARS_FOR_SUGGESTIONS) {
+      requestIdRef.current += 1;
       setSuggestions([]);
       setOpen(false);
+      setLoading(false);
       return;
     }
     debounceRef.current = setTimeout(() => fetchSuggestions(q), LOCATION_DEBOUNCE_MS);
@@ -175,12 +202,15 @@ function LocationInput({
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (containerRef.current && !containerRef.current.contains(target)) {
+        isFocusedRef.current = false;
+        hasTypedRef.current = false;
+        cancelPendingSearch();
         setOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [cancelPendingSearch]);
 
   return (
     <div ref={containerRef} className="relative">
@@ -193,10 +223,22 @@ function LocationInput({
       >
         <input
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onFocus={() =>
-            value.trim().length >= MIN_CHARS_FOR_SUGGESTIONS && setOpen(true)
-          }
+          onChange={(e) => {
+            hasTypedRef.current = true;
+            onChange(e.target.value);
+          }}
+          onFocus={() => {
+            isFocusedRef.current = true;
+            if (hasTypedRef.current && suggestions.length > 0) {
+              setOpen(true);
+            }
+          }}
+          onBlur={() => {
+            isFocusedRef.current = false;
+            hasTypedRef.current = false;
+            cancelPendingSearch();
+            setOpen(false);
+          }}
           placeholder={placeholder}
           className="flex-1 min-w-0 bg-transparent text-base md:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0"
         />
@@ -221,6 +263,9 @@ function LocationInput({
               onMouseDown={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
+                hasTypedRef.current = false;
+                cancelPendingSearch();
+                setSuggestions([]);
                 onChange(s);
                 setOpen(false);
               }}
@@ -256,25 +301,34 @@ type FormEntry = {
   is_current: boolean;
 };
 
-function toMonthValue(dateValue?: string | null): string {
+function toDateInputValue(dateValue?: string | null): string {
   if (!dateValue) return "";
-  return dateValue.slice(0, 7);
+  const trimmed = dateValue.trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return trimmed.slice(0, 10);
+  if (/^\d{4}-\d{2}$/.test(trimmed)) return `${trimmed}-01`;
+  return trimmed;
 }
 
-function monthToStartDate(monthValue: string): string {
-  return monthValue ? `${monthValue}-01` : "";
+function normalizeStartDate(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  if (/^\d{4}-\d{2}$/.test(trimmed)) return `${trimmed}-01`;
+  return trimmed;
 }
 
-function monthToEndDate(monthValue: string): string {
-  if (!monthValue) return "";
-  const [yearRaw, monthRaw] = monthValue.split("-");
+function normalizeEndDate(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const [yearRaw, monthRaw] = trimmed.split("-");
   const year = Number(yearRaw);
   const month = Number(monthRaw);
   if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
-    return "";
+    return trimmed;
   }
   const lastDay = new Date(year, month, 0).getDate();
-  return `${monthValue}-${String(lastDay).padStart(2, "0")}`;
+  return `${trimmed}-${String(lastDay).padStart(2, "0")}`;
 }
 
 function toFormEntry(e: WorkExperienceEntry): FormEntry {
@@ -282,10 +336,10 @@ function toFormEntry(e: WorkExperienceEntry): FormEntry {
     id: e.id,
     job_title: e.job_title ?? "",
     company: e.company ?? "",
-    job_type: e.job_type ?? "",
+    job_type: normalizeJobType(e.job_type),
     location: e.location ?? "",
-    start_date: toMonthValue(e.start_date),
-    end_date: e.is_current ? "" : toMonthValue(e.end_date),
+    start_date: toDateInputValue(e.start_date),
+    end_date: e.is_current ? "" : toDateInputValue(e.end_date),
     is_current: e.is_current ?? false,
   };
 }
@@ -315,7 +369,7 @@ export function EditWorkExperienceModal({
         id: null,
         job_title: "",
         company: "",
-        job_type: "",
+        job_type: DEFAULT_JOB_TYPE,
         location: "",
         start_date: "",
         end_date: "",
@@ -379,10 +433,10 @@ export function EditWorkExperienceModal({
           company: r.company.trim(),
           job_type: r.job_type.trim() || null,
           location: r.location.trim() || null,
-          start_date: monthToStartDate(r.start_date.trim()),
+          start_date: normalizeStartDate(r.start_date),
           end_date: r.is_current
             ? undefined
-            : monthToEndDate(r.end_date.trim()) || undefined,
+            : normalizeEndDate(r.end_date) || undefined,
           is_current: r.is_current,
         };
         if (r.id == null) {
@@ -412,21 +466,21 @@ export function EditWorkExperienceModal({
       <SheetContent
         side="rightProfile"
         overlayClassName="backdrop-blur-sm bg-black/20 dark:bg-black/40"
-        className="flex flex-col h-full overflow-hidden px-4 pt-6 pb-0 md:px-8 md:pt-8 md:pb-0 bg-white dark:bg-[#181818]"
+        className="flex flex-col h-full overflow-hidden p-0 gap-0 bg-white dark:bg-[#181818]"
       >
-        <SheetHeader>
-          <SheetTitle className="flex-1 min-w-0">
+        <SheetHeader className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-3 pb-7 md:px-6 md:pt-3.5 md:pb-8 bg-gradient-to-b from-white from-45% via-white/85 via-75% to-transparent dark:from-[#181818] dark:from-45% dark:via-[#181818]/85 dark:via-75% dark:to-transparent">
+          <SheetTitle className="pointer-events-auto flex-1 min-w-0">
             Edit work experience
           </SheetTitle>
-          <div className="flex items-center gap-2 shrink-0 ml-auto">
+          <div className="pointer-events-auto flex items-center gap-2 shrink-0 ml-auto">
             <Button
               type="button"
               variant="ghost"
-              size="icon"
+              size="icon-sm"
               className="shrink-0"
               onClick={() => onOpenChange(false)}
               disabled={saving}
-              aria-label="Cancel"
+              aria-label="Close"
             >
               <X className="h-5 w-5 text-black dark:text-white" />
             </Button>
@@ -437,7 +491,7 @@ export function EditWorkExperienceModal({
           onSubmit={handleSubmit}
           className="flex flex-col flex-1 min-h-0"
         >
-          <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pb-4">
+          <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-20 pb-4 md:px-6 md:pt-20 space-y-4">
             {error && (
               <p className="text-sm text-destructive font-medium">{error}</p>
             )}
@@ -499,15 +553,15 @@ export function EditWorkExperienceModal({
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-2 min-w-0">
                       <Label>Start date</Label>
                       <MonthYearPicker
                         value={row.start_date}
                         onChange={(nextValue) => updateRow(index, "start_date", nextValue)}
                       />
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-2 min-w-0">
                       <Label>End date</Label>
                       <MonthYearPicker
                         value={row.end_date}
@@ -539,29 +593,40 @@ export function EditWorkExperienceModal({
                 type="button"
                 variant="ghost"
                 onClick={addRow}
-                className="w-full"
+                className="w-full bg-breneo-blue/10 hover:bg-breneo-blue/20 dark:bg-breneo-blue-dark/10 dark:hover:bg-breneo-blue-dark/20"
               >
                 <Plus className="h-4 w-4 mr-2" />
                 Add work experience
               </Button>
             )}
           </div>
-          <div className="shrink-0 -mx-4 px-8 pt-3 pb-[calc(2rem+env(safe-area-inset-bottom))] md:-mx-8 md:px-8 md:pb-5 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-[#181818]">
-            <Button
-              type="submit"
-              form="edit-work-experience-form"
-              disabled={saving}
-              className="w-full"
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  Saving...
-                </>
-              ) : (
-                "Save"
-              )}
-            </Button>
+          <div className="shrink-0 px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-6 md:pt-3 md:pb-3.5 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-[#181818]">
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                form="edit-work-experience-form"
+                size="sm"
+                disabled={saving}
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save"
+                )}
+              </Button>
+            </div>
           </div>
         </form>
       </SheetContent>

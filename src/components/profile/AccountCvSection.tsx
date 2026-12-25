@@ -49,6 +49,7 @@ import { useLanguage, useTranslation } from "@/contexts/LanguageContext";
 import { useMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { getLocalizedPath } from "@/utils/localeUtils";
+import { syncCvDatesAndJobType } from "@/utils/cvProfileSync";
 import { resumeFileProblem } from "./cvDisplay";
 
 function CvMenuRow({
@@ -212,6 +213,7 @@ export function AccountCvSection() {
       if (fresh?.resume) {
         queryClient.setQueryData(resumeKey, fresh);
       }
+      await syncCvDatesAndJobType(fresh?.resume ?? parsed).catch(() => undefined);
       await refreshRelatedProfile().catch(() => undefined);
       setUploadResult({ kind: "success" });
     } catch (error) {

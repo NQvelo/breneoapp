@@ -116,25 +116,34 @@ type FormEntry = {
   is_current: boolean;
 };
 
-function toMonthValue(dateValue?: string | null): string {
+function toDateInputValue(dateValue?: string | null): string {
   if (!dateValue) return "";
-  return dateValue.slice(0, 7);
+  const trimmed = dateValue.trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return trimmed.slice(0, 10);
+  if (/^\d{4}-\d{2}$/.test(trimmed)) return `${trimmed}-01`;
+  return trimmed;
 }
 
-function monthToStartDate(monthValue: string): string {
-  return monthValue ? `${monthValue}-01` : "";
+function normalizeStartDate(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  if (/^\d{4}-\d{2}$/.test(trimmed)) return `${trimmed}-01`;
+  return trimmed;
 }
 
-function monthToEndDate(monthValue: string): string {
-  if (!monthValue) return "";
-  const [yearRaw, monthRaw] = monthValue.split("-");
+function normalizeEndDate(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const [yearRaw, monthRaw] = trimmed.split("-");
   const year = Number(yearRaw);
   const month = Number(monthRaw);
   if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
-    return "";
+    return trimmed;
   }
   const lastDay = new Date(year, month, 0).getDate();
-  return `${monthValue}-${String(lastDay).padStart(2, "0")}`;
+  return `${trimmed}-${String(lastDay).padStart(2, "0")}`;
 }
 
 function toFormEntry(e: EducationEntry): FormEntry {
@@ -144,8 +153,8 @@ function toFormEntry(e: EducationEntry): FormEntry {
     major: e.major ?? "",
     degree_type: e.degree_type ?? "",
     gpa: e.gpa ?? "",
-    start_date: toMonthValue(e.start_date),
-    end_date: e.is_current ? "" : toMonthValue(e.end_date),
+    start_date: toDateInputValue(e.start_date),
+    end_date: e.is_current ? "" : toDateInputValue(e.end_date),
     is_current: e.is_current ?? false,
   };
 }
@@ -237,10 +246,10 @@ export function EditEducationModal({
           major: r.major.trim() || undefined,
           degree_type: r.degree_type.trim() || undefined,
           gpa: r.gpa.trim() || undefined,
-          start_date: monthToStartDate(r.start_date.trim()),
+          start_date: normalizeStartDate(r.start_date),
           end_date: r.is_current
             ? undefined
-            : monthToEndDate(r.end_date.trim()) || undefined,
+            : normalizeEndDate(r.end_date) || undefined,
           is_current: r.is_current,
         };
         if (r.id == null) {
@@ -271,19 +280,21 @@ export function EditEducationModal({
       <SheetContent
         side="rightProfile"
         overlayClassName="backdrop-blur-sm bg-black/20 dark:bg-black/40"
-        className="flex flex-col h-full overflow-hidden px-4 pt-6 pb-0 md:px-8 md:pt-8 md:pb-0 bg-white dark:bg-[#181818]"
+        className="flex flex-col h-full overflow-hidden p-0 gap-0 bg-white dark:bg-[#181818]"
       >
-        <SheetHeader>
-          <SheetTitle className="flex-1 min-w-0">Edit education</SheetTitle>
-          <div className="flex items-center gap-2 shrink-0 ml-auto">
+        <SheetHeader className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-3 pb-7 md:px-6 md:pt-3.5 md:pb-8 bg-gradient-to-b from-white from-45% via-white/85 via-75% to-transparent dark:from-[#181818] dark:from-45% dark:via-[#181818]/85 dark:via-75% dark:to-transparent">
+          <SheetTitle className="pointer-events-auto flex-1 min-w-0">
+            Edit education
+          </SheetTitle>
+          <div className="pointer-events-auto flex items-center gap-2 shrink-0 ml-auto">
             <Button
               type="button"
               variant="ghost"
-              size="icon"
+              size="icon-sm"
               className="shrink-0"
               onClick={() => onOpenChange(false)}
               disabled={saving}
-              aria-label="Cancel"
+              aria-label="Close"
             >
               <X className="h-5 w-5 text-black dark:text-white" />
             </Button>
@@ -294,7 +305,7 @@ export function EditEducationModal({
           onSubmit={handleSubmit}
           className="flex flex-col flex-1 min-h-0"
         >
-          <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pb-4">
+          <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-20 pb-4 md:px-6 md:pt-20 space-y-4">
             {error && (
               <p className="text-sm text-destructive font-medium">{error}</p>
             )}
@@ -354,15 +365,15 @@ export function EditEducationModal({
                       onChange={(e) => updateRow(index, "gpa", e.target.value)}
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-2 min-w-0">
                       <Label>Start date</Label>
                       <MonthYearPicker
                         value={row.start_date}
                         onChange={(nextValue) => updateRow(index, "start_date", nextValue)}
                       />
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-2 min-w-0">
                       <Label>End date</Label>
                       <MonthYearPicker
                         value={row.end_date}
@@ -394,29 +405,40 @@ export function EditEducationModal({
                 type="button"
                 variant="ghost"
                 onClick={addRow}
-                className="w-full"
+                className="w-full bg-breneo-blue/10 hover:bg-breneo-blue/20 dark:bg-breneo-blue-dark/10 dark:hover:bg-breneo-blue-dark/20"
               >
                 <Plus className="h-4 w-4 mr-2" />
                 Add education
               </Button>
             )}
           </div>
-          <div className="shrink-0 -mx-4 px-8 pt-3 pb-[calc(2rem+env(safe-area-inset-bottom))] md:-mx-8 md:px-8 md:pb-5 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-[#181818]">
-            <Button
-              type="submit"
-              form="edit-education-form"
-              disabled={saving}
-              className="w-full"
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  Saving...
-                </>
-              ) : (
-                "Save"
-              )}
-            </Button>
+          <div className="shrink-0 px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-6 md:pt-3 md:pb-3.5 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-[#181818]">
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                form="edit-education-form"
+                size="sm"
+                disabled={saving}
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save"
+                )}
+              </Button>
+            </div>
           </div>
         </form>
       </SheetContent>

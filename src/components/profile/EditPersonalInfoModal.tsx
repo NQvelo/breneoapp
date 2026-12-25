@@ -125,35 +125,21 @@ export function EditPersonalInfoModal({
       <SheetContent
         side="rightProfile"
         overlayClassName="backdrop-blur-sm bg-black/20 dark:bg-black/40"
-        className="flex flex-col h-full overflow-hidden px-4 pt-6 pb-3 md:px-8 md:pt-8 md:pb-4 bg-white dark:bg-[#181818]"
+        className="flex flex-col h-full overflow-hidden p-0 gap-0 bg-white dark:bg-[#181818]"
       >
-        <SheetHeader>
-          <SheetTitle className="flex-1 min-w-0">
+        <SheetHeader className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-3 pb-7 md:px-6 md:pt-3.5 md:pb-8 bg-gradient-to-b from-white from-45% via-white/85 via-75% to-transparent dark:from-[#181818] dark:from-45% dark:via-[#181818]/85 dark:via-75% dark:to-transparent">
+          <SheetTitle className="pointer-events-auto flex-1 min-w-0">
             Edit personal information
           </SheetTitle>
-          <div className="flex items-center gap-2 shrink-0 ml-auto">
-            <Button
-              type="submit"
-              form="edit-personal-info-form"
-              disabled={saving}
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  Saving...
-                </>
-              ) : (
-                "Save"
-              )}
-            </Button>
+          <div className="pointer-events-auto flex items-center gap-2 shrink-0 ml-auto">
             <Button
               type="button"
               variant="ghost"
-              size="icon"
+              size="icon-sm"
               className="shrink-0"
               onClick={() => onOpenChange(false)}
               disabled={saving}
-              aria-label="Cancel"
+              aria-label="Close"
             >
               <X className="h-5 w-5 text-black dark:text-white" />
             </Button>
@@ -164,7 +150,7 @@ export function EditPersonalInfoModal({
           onSubmit={handleSubmit}
           className="flex flex-col flex-1 min-h-0"
         >
-          <div className="flex-1 min-h-0 overflow-y-auto space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-20 pb-4 md:px-6 md:pt-20 space-y-4">
             {error && (
               <p className="text-sm text-destructive font-medium">{error}</p>
             )}
@@ -301,6 +287,34 @@ export function EditPersonalInfoModal({
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+          <div className="shrink-0 px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-6 md:pt-3 md:pb-3.5 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-[#181818]">
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                form="edit-personal-info-form"
+                size="sm"
+                disabled={saving}
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save"
+                )}
+              </Button>
             </div>
           </div>
         </form>

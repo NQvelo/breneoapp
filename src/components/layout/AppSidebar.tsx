@@ -33,6 +33,7 @@ import {
   aggregatorCompanyLogoUrl,
   fetchEmployerAggregatorCompanies,
 } from "@/api/employer/aggregatorBffApi";
+import { Button as GlisseButton } from "glisse";
 import { Button } from "@/components/ui/button";
 import { BreneoLogo } from "@/components/common/BreneoLogo";
 import { useUnreadNotificationCount } from "@/hooks/useUnreadNotificationCount";
@@ -144,6 +145,8 @@ export const AppSidebar = React.memo(function AppSidebar({
   const notificationsPath = isEmployer
     ? "/employer/notifications"
     : "/notifications";
+  const { resolvedTheme } = useTheme();
+  const themeAttr = resolvedTheme === "dark" ? "dark" : "light";
   const { count: unreadNotificationCount } = useUnreadNotificationCount();
   const { xp } = useUserXp(!!user && !isEmployer && !isAcademy, user?.id);
 
@@ -367,38 +370,49 @@ export const AppSidebar = React.memo(function AppSidebar({
           <LocalizedLink to={homePath} className="flex items-center ml-1">
             <BreneoLogo className="h-6 md:h-5" />
           </LocalizedLink>
-          <div className="flex items-center gap-2">
+          <div
+            className="flex items-center gap-2"
+            data-theme={themeAttr}
+            style={
+              themeAttr === "light"
+                ? ({ "--lg-edge": "rgb(0 0 0 / 0.16)" } as React.CSSProperties)
+                : undefined
+            }
+          >
             {isRegularUser ? (
-              <Button
-                variant="ghost"
-                className="relative h-10 min-w-0 px-3 py-0 rounded-full !text-gray-500 hover:!text-gray-700 dark:!text-gray-400 dark:hover:!text-gray-200
-                           bg-black/[0.06] dark:bg-white/[0.03] hover:!bg-black/[0.08] dark:hover:!bg-white/[0.05] transition-colors
-                           text-sm font-medium flex items-center gap-2"
+              <GlisseButton
+                type="button"
+                variant="glass"
+                icon={<Zap className="h-4 w-4" />}
+                className="!h-10 !px-3.5 shrink-0 text-sm font-medium"
               >
-                <Zap className="h-4 w-4" />
                 <span>{xp} XP</span>
-              </Button>
+              </GlisseButton>
             ) : null}
-            <button
+            <GlisseButton
               type="button"
+              variant="glass"
               onClick={toggleAi}
               aria-label="Breneo AI"
-              className="h-10 w-10 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 
-                         bg-black/[0.06] dark:bg-white/[0.03] hover:bg-black/[0.08] dark:hover:bg-white/[0.05] transition-colors rounded-full"
-            >
-              <BreneoAiIllustration
-                animated={false}
-                floating={false}
-                className="h-7 w-7 rounded-full bg-transparent object-contain dark:bg-transparent"
-              />
-            </button>
-            <LocalizedLink
-              to={notificationsPath}
-              className="relative h-10 w-10 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 
-                         bg-black/[0.06] dark:bg-white/[0.03] hover:bg-black/[0.08] dark:hover:bg-white/[0.05] transition-colors rounded-full"
-            >
-              <Bell size={18} />
-              <NotificationCountBadge count={unreadNotificationCount} />
+              icon={
+                <BreneoAiIllustration
+                  animated={false}
+                  floating={false}
+                  className="h-7 w-7 rounded-full bg-transparent object-contain dark:bg-transparent"
+                />
+              }
+              className="!h-10 !w-10 !p-0 shrink-0"
+            />
+            <LocalizedLink to={notificationsPath}>
+              <GlisseButton
+                type="button"
+                variant="glass"
+                icon={<Bell size={18} />}
+                aria-label="Notifications"
+                className="relative !h-10 !w-10 !p-0 shrink-0"
+              >
+                <NotificationCountBadge count={unreadNotificationCount} />
+              </GlisseButton>
             </LocalizedLink>
           </div>
         </div>

@@ -13,6 +13,7 @@ export interface ResumeSkill {
 export interface ResumeWorkExperience {
   title: BilingualText;
   company: BilingualText;
+  job_type?: string;
   location: BilingualText;
   start_date: string;
   end_date: string;

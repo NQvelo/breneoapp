@@ -167,6 +167,16 @@ export const MobileTabBar = React.memo(function MobileTabBar({
                 : "collapsed"
           }
           data-theme={themeAttr}
+          style={
+            themeAttr === "light"
+              ? ({
+                  "--lg-edge": "rgb(0 0 0 / 0.45)",
+                  "--lg-shadow": "rgb(25 25 35 / 0.05)",
+                } as React.CSSProperties)
+              : ({
+                  "--lg-shadow": "rgb(0 0 0 / 0.18)",
+                } as React.CSSProperties)
+          }
         >
           <div
             className="breneo-morph-nav-shell"
@@ -185,13 +195,34 @@ export const MobileTabBar = React.memo(function MobileTabBar({
               link={TabBarLink}
               value={isMorphCollapsed ? null : activeHref}
               items={items}
-              style={{ "--lg-tab-selected": "#19B5FE" } as React.CSSProperties}
+              style={
+                themeAttr === "light"
+                  ? ({
+                      "--lg-tab-selected": "#19B5FE",
+                      "--lg-edge": "rgb(0 0 0 / 0.45)",
+                      "--lg-shadow": "rgb(25 25 35 / 0.05)",
+                    } as React.CSSProperties)
+                  : ({
+                      "--lg-tab-selected": "#19B5FE",
+                      "--lg-shadow": "rgb(0 0 0 / 0.18)",
+                    } as React.CSSProperties)
+              }
             />
           </div>
 
           <Glass
             className="breneo-morph-search-shell"
             data-theme={themeAttr}
+            style={
+              themeAttr === "light"
+                ? ({
+                    "--lg-edge": "rgb(0 0 0 / 0.45)",
+                    "--lg-shadow": "rgb(25 25 35 / 0.05)",
+                  } as React.CSSProperties)
+                : ({
+                    "--lg-shadow": "rgb(0 0 0 / 0.18)",
+                  } as React.CSSProperties)
+            }
             aria-hidden={!isJobsMorphRoute || undefined}
             onClick={() => {
               if (isMorphExpanded) {

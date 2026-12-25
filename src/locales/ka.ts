@@ -1173,9 +1173,7 @@ export const ka = {
   // XP earned notice
   xpGained: {
     title: "თქვენ მიიღეთ {xp} XP!",
-    subtitle: "გააგრძელეთ — ყოველი განაცხადი და კურსი წინ გწევთ.",
-    jobApplication: "გაგზავნეთ განაცხადი ვაკანსიაზე",
-    jobApplications: "გაგზავნეთ განაცხადი {count} ვაკანსიაზე",
+    subtitle: "გააგრძელეთ — ყოველი კურსი და ქვიზი წინ გწევთ.",
     courseEnrollment: "ჩაეწერეთ კურსზე",
     courseEnrollments: "ჩაეწერეთ {count} კურსზე",
     atomCompletion: "დაასრულეთ ქვიზი",

@@ -301,12 +301,21 @@ const UserHome = () => {
   const showMatchedJobs = !!user && !isCheckingProfile && !showProfileWelcome;
 
   useEffect(() => {
+    const htmlEl = document.documentElement;
+    const htmlClasses = ["snap-y", "snap-mandatory", "scroll-smooth", "md:snap-none"];
+    htmlEl.classList.add(...htmlClasses);
+
     const mainEl = document.querySelector<HTMLElement>("[data-dashboard-main]");
-    if (!mainEl) return;
-    const classes = ["snap-y", "snap-mandatory", "scroll-smooth", "md:snap-none"];
-    mainEl.classList.add(...classes);
+    const mainClasses = ["snap-y", "snap-mandatory", "scroll-smooth"];
+    if (mainEl) {
+      mainEl.classList.add(...mainClasses);
+    }
+
     return () => {
-      mainEl.classList.remove(...classes);
+      htmlEl.classList.remove(...htmlClasses);
+      if (mainEl) {
+        mainEl.classList.remove(...mainClasses);
+      }
     };
   }, []);
 
@@ -987,8 +996,8 @@ const UserHome = () => {
 
         {/* Mobile Welcome Message */}
         {isMobile && !isCheckingProfile && !showProfileWelcome && (
-          <div className="mt-3 mb-3 px-3 md:hidden">
-            <h1 className="text-lg font-semibold text-foreground sm:text-xl">
+          <div className="pt-5 mt-3 mb-4 px-3 md:hidden">
+            <h1 className="text-xl font-semibold text-foreground">
               {t.auth.welcome},{" "}
               <span className="font-bold">
                 {user?.first_name || user?.email?.split("@")[0] || "User"}
