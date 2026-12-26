@@ -86,6 +86,24 @@ function isInterviewRoute(pathname: string): boolean {
   return /\/interviews(\/?|$)/.test(pathname);
 }
 
+const OPEN_MODAL_SELECTOR = [
+  '[role="dialog"][data-state="open"]',
+  '[role="alertdialog"][data-state="open"]',
+  '[data-vaul-drawer][data-state="open"]',
+  '[data-vaul-overlay][data-state="open"]',
+  '[aria-modal="true"]',
+].join(", ");
+
+const MODAL_TARGET_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [data-vaul-drawer], [data-vaul-overlay], [aria-modal="true"]';
+
+function isModalActive(touchTarget?: EventTarget | null): boolean {
+  if (touchTarget instanceof Element && touchTarget.closest(MODAL_TARGET_SELECTOR)) {
+    return true;
+  }
+  return document.querySelector(OPEN_MODAL_SELECTOR) !== null;
+}
+
 export function PwaPullToRefresh() {
   const { pathname } = useLocation();
   const isPwa = useIsPwaStandalone();
@@ -110,7 +128,7 @@ export function PwaPullToRefresh() {
     document.documentElement.style.overscrollBehaviorY = "none";
 
     const onTouchStart = (event: TouchEvent) => {
-      if (refreshing || !isPageAtTop(event.target)) return;
+      if (refreshing || isModalActive(event.target) || !isPageAtTop(event.target)) return;
       if (event.touches.length !== 1) return;
       if (
         event.target instanceof Element &&
@@ -125,7 +143,7 @@ export function PwaPullToRefresh() {
 
     const onTouchMove = (event: TouchEvent) => {
       if (!pullingRef.current || refreshing) return;
-      if (!isPageAtTop(event.target)) {
+      if (isModalActive(event.target) || !isPageAtTop(event.target)) {
         pullingRef.current = false;
         pullDistanceRef.current = 0;
         setPullDistance(0);

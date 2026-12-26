@@ -372,24 +372,6 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
 
           <div className="relative z-10 flex flex-1 flex-col items-center justify-center">
             <div className="relative flex items-center justify-center">
-              {voiceState === "listening" || voiceState === "speaking" ? (
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute h-32 w-32 rounded-full transition-transform duration-150",
-                    voiceState === "listening"
-                      ? "bg-breneo-blue/20"
-                      : "animate-ping bg-breneo-success/20",
-                  )}
-                  style={
-                    voiceState === "listening"
-                      ? {
-                          transform: `scale(${1 + Math.min(0.45, voiceLevel * 0.55)})`,
-                        }
-                      : undefined
-                  }
-                />
-              ) : null}
               <BreneoAiIllustration
                 animated
                 floating
