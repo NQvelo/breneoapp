@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { GlassCloseButton } from "@/components/ui/glass-close-button";
-import type { AtomSubmitResult, ContentCard } from "@/api/atoms";
+import {
+  normalizeQuizQuestions,
+  type AtomLesson,
+  type AtomQuiz,
+  type AtomQuizOptionIndex,
+  type AtomSubmitResult,
+  type ContentCard,
+} from "@/api/atoms";
 import { useTranslation } from "@/contexts/LanguageContext";
 import { StoryCard } from "./StoryCard";
 import { LessonCoverCard } from "./LessonCoverCard";
@@ -11,17 +18,13 @@ import { SlidePreview } from "./SlidePreview";
 import { StoryProgressBar } from "./StoryProgressBar";
 import { cn } from "@/lib/utils";
 
-interface StoryQuiz {
-  options: [string, string, string];
-  question?: string;
-}
-
 interface StoryContainerProps {
   cards: ContentCard[];
-  quiz: StoryQuiz;
+  lessons?: AtomLesson[];
+  quiz: AtomQuiz;
   atomTitle: string;
   lessonTitle: string;
-  onSubmit: (selectedOptionIndex: 0 | 1 | 2) => Promise<AtomSubmitResult>;
+  onSubmit: (selectedIndexes: AtomQuizOptionIndex[]) => Promise<AtomSubmitResult>;
   onComplete: (result: AtomSubmitResult) => void;
   onClose?: () => void;
   className?: string;
@@ -29,6 +32,7 @@ interface StoryContainerProps {
 
 export function StoryContainer({
   cards,
+  lessons = [],
   quiz,
   atomTitle,
   lessonTitle,
@@ -40,10 +44,22 @@ export function StoryContainer({
   const t = useTranslation();
   const [direction, setDirection] = useState(1);
 
-  const sortedCards = useMemo(
-    () => [...cards].sort((a, b) => a.card_index - b.card_index),
-    [cards],
-  );
+  const sortedCards = useMemo(() => {
+    const topLevel = [...cards].sort((a, b) => a.card_index - b.card_index);
+    const lessonCards = lessons.flatMap((lesson) =>
+      [...(lesson.content_cards ?? [])].sort(
+        (a, b) => a.card_index - b.card_index,
+      ),
+    );
+    return [...topLevel, ...lessonCards];
+  }, [cards, lessons]);
+
+  const quizPreviewQuestion = useMemo(() => {
+    const normalized = normalizeQuizQuestions(quiz);
+    return (
+      normalized[0]?.question || atomTitle || t.atoms.quizDefaultQuestion
+    );
+  }, [quiz, atomTitle, t.atoms.quizDefaultQuestion]);
 
   const coverIndex = 0;
   const contentStartIndex = 1;
@@ -59,16 +75,13 @@ export function StoryContainer({
   const isQuizSlide = activeIndex === quizIndex;
 
   const canGoBack = activeIndex > coverIndex && !quizAnswered && !isQuizSlide;
-  const canGoForward =
-    !quizAnswered &&
-    !isQuizSlide &&
-    activeIndex < quizIndex;
+  const canGoForward = !quizAnswered && !isQuizSlide && activeIndex < quizIndex;
 
   useEffect(() => {
     setActiveIndex(0);
     setQuizAnswered(false);
     setDirection(1);
-  }, [cards, quiz, atomTitle, lessonTitle]);
+  }, [cards, lessons, quiz, atomTitle, lessonTitle]);
 
   const goNext = useCallback(() => {
     if (quizAnswered || isQuizSlide || activeIndex >= quizIndex) return;
@@ -107,13 +120,20 @@ export function StoryContainer({
     }
   };
 
-  const handleQuizComplete = (result: AtomSubmitResult) => {
-    onComplete(result);
-  };
+  const handleQuizComplete = useCallback(
+    (result: AtomSubmitResult) => {
+      onComplete(result);
+    },
+    [onComplete],
+  );
 
-  const handleQuizAnswered = () => {
+  const handleQuizAnswered = useCallback(() => {
     setQuizAnswered(true);
-  };
+  }, []);
+
+  const handleQuizRetry = useCallback(() => {
+    setQuizAnswered(false);
+  }, []);
 
   const slides = useMemo((): DeckSlide[] => {
     const items: DeckSlide[] = [
@@ -123,9 +143,9 @@ export function StoryContainer({
       },
     ];
 
-    sortedCards.forEach((card) => {
+    sortedCards.forEach((card, index) => {
       items.push({
-        key: `card-${card.card_index}`,
+        key: `card-${index}-${card.card_index}`,
         content: <StoryCard card={card} />,
       });
     });
@@ -146,13 +166,18 @@ export function StoryContainer({
     items.push({
       key: "quiz",
       content: (
-        <div data-no-tap-nav>
+        <div
+          data-no-tap-nav
+          className="max-h-[68vh] overflow-y-auto pr-1 scrollbar-hide"
+        >
           <QuizCard
-            question={quiz.question ?? t.atoms.quizDefaultQuestion}
-            options={quiz.options}
+            quiz={quiz}
+            fallbackQuestion={atomTitle}
             onSubmit={onSubmit}
             onComplete={handleQuizComplete}
             onAnswered={handleQuizAnswered}
+            onRetry={handleQuizRetry}
+            onContinue={onClose}
           />
         </div>
       ),
@@ -164,11 +189,13 @@ export function StoryContainer({
     sortedCards,
     t.atoms.quizAnnouncement,
     t.atoms.startQuiz,
-    t.atoms.quizDefaultQuestion,
-    quiz.question,
-    quiz.options,
+    quiz,
     onSubmit,
+    onClose,
     goToQuiz,
+    handleQuizComplete,
+    handleQuizAnswered,
+    handleQuizRetry,
   ]);
 
   const previewSlides = useMemo((): DeckSlide[] => {
@@ -181,7 +208,7 @@ export function StoryContainer({
           contentStartIndex={contentStartIndex}
           announcementIndex={announcementIndex}
           quizIndex={quizIndex}
-          quizQuestion={quiz.question ?? t.atoms.quizDefaultQuestion}
+          quizQuestion={quizPreviewQuestion}
           announcementMessage={t.atoms.quizAnnouncement}
           atomTitle={atomTitle}
         />
@@ -193,10 +220,9 @@ export function StoryContainer({
     contentStartIndex,
     announcementIndex,
     quizIndex,
-    quiz.question,
+    quizPreviewQuestion,
     atomTitle,
     t.atoms.quizAnnouncement,
-    t.atoms.quizDefaultQuestion,
   ]);
 
   const tapHint = isCoverSlide

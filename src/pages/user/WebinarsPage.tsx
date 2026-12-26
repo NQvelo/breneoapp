@@ -11,6 +11,8 @@ import {
   atomsApi,
   type Atom,
   type AtomPathItem,
+  type AtomQuiz,
+  type AtomQuizOptionIndex,
   type AtomSubmitResult,
   type Profession,
 } from "@/api/atoms";
@@ -127,11 +129,13 @@ const WebinarsPage = () => {
   const submitMutation = useMutation({
     mutationFn: ({
       atomId,
-      selectedOptionIndex,
+      quiz,
+      selectedIndexes,
     }: {
       atomId: number;
-      selectedOptionIndex: 0 | 1 | 2;
-    }) => atomsApi.submitAtomQuiz(atomId, selectedOptionIndex),
+      quiz: AtomQuiz;
+      selectedIndexes: AtomQuizOptionIndex[];
+    }) => atomsApi.submitAtomQuiz(atomId, quiz, selectedIndexes),
   });
 
   const handleProfessionSelect = (profession: Profession) => {
@@ -159,7 +163,7 @@ const WebinarsPage = () => {
   };
 
   const handleSubmitQuiz = async (
-    selectedOptionIndex: 0 | 1 | 2,
+    selectedIndexes: AtomQuizOptionIndex[],
   ): Promise<AtomSubmitResult> => {
     if (!currentAtom) {
       throw new Error(t.atoms.loadError);
@@ -167,32 +171,26 @@ const WebinarsPage = () => {
 
     return submitMutation.mutateAsync({
       atomId: currentAtom.id,
-      selectedOptionIndex,
+      quiz: currentAtom.quiz,
+      selectedIndexes,
     });
   };
 
   const handleQuizComplete = async (result: AtomSubmitResult) => {
     if (!selectedProfession) return;
 
-    if (result.passed && currentAtom) {
-      atomsApi.rememberCompletedAtom(selectedProfession.id, currentAtom);
-    }
-
-    setIsStoryOpen(false);
-    setCurrentAtom(null);
-
     if (result.passed) {
+      if (currentAtom) {
+        atomsApi.rememberCompletedAtom(selectedProfession.id, currentAtom);
+      }
       toast.success(t.atoms.passedToast);
+      await queryClient.invalidateQueries({
+        queryKey: ["atoms", "path", selectedProfession.id],
+      });
+      await refetchAtomPath();
     } else {
       toast.error(t.atoms.failedToast);
     }
-
-    setPageView("loading");
-    await refetchAtomPath();
-    await queryClient.invalidateQueries({
-      queryKey: ["atoms", "path", selectedProfession.id],
-    });
-    setStorySession((prev) => prev + 1);
   };
 
   const handleChooseAnotherPath = () => {

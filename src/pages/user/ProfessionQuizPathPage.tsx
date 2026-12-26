@@ -3,20 +3,34 @@ import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lottie } from "lottie-react";
-import { AlertCircle, ChevronLeft, ChevronRight, X } from "@/components/icons";
+import { AlertCircle, ChevronLeft, ChevronRight, Clock } from "@/components/icons";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { BreneoLogo } from "@/components/common/BreneoLogo";
 import { AtomsPathMap } from "@/components/atoms/AtomsPathMap";
-import { ContentRenderer } from "@/components/atoms/ContentRenderer";
+import {
+  ContentRenderer,
+  splitCardHeading,
+} from "@/components/atoms/ContentRenderer";
 import { FloatingAtomTopicCard } from "@/components/atoms/FloatingAtomTopicCard";
 import {
   resolveCurrentPathAtom,
   resolveFloatingAtomActionMode,
 } from "@/components/atoms/atomPathState";
 import { PathComplete } from "@/components/atoms/PathComplete";
-import { QuizCard } from "@/components/atoms/QuizCard";
-import { atomsApi, type AtomSubmitResult } from "@/api/atoms";
+import {
+  QuizCard,
+  formatQuizTimer,
+  type QuizTimerState,
+} from "@/components/atoms/QuizCard";
+import {
+  atomsApi,
+  type AtomQuiz,
+  type AtomQuizOptionIndex,
+  type AtomSubmitResult,
+  type ContentCard,
+} from "@/api/atoms";
 import { Button } from "@/components/ui/button";
+import { GlassCloseButton } from "@/components/ui/glass-close-button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/contexts/LanguageContext";
@@ -35,6 +49,7 @@ export default function ProfessionQuizPathPage() {
     atomIdParam === undefined || (Number.isInteger(atomId) && atomId > 0);
   const [activeStep, setActiveStep] = useState(0);
   const [quizResult, setQuizResult] = useState<AtomSubmitResult | null>(null);
+  const [quizTimer, setQuizTimer] = useState<QuizTimerState | null>(null);
 
   const {
     data: professions = [],
@@ -89,17 +104,32 @@ export default function ProfessionQuizPathPage() {
   useEffect(() => {
     setActiveStep(0);
     setQuizResult(null);
+    setQuizTimer(null);
   }, [activeAtom?.id]);
 
-  const sortedContentCards = useMemo(
-    () =>
-      [...(activeAtom?.content_cards ?? [])].sort(
-        (a, b) => a.card_index - b.card_index,
-      ),
-    [activeAtom],
-  );
-  const totalLessonSteps = sortedContentCards.length + 1;
-  const isQuizStep = activeStep >= sortedContentCards.length;
+  const contentSteps = useMemo(() => {
+    const steps: { card: ContentCard; lessonTitle?: string }[] = [
+      ...(activeAtom?.content_cards ?? []),
+    ]
+      .sort((a, b) => a.card_index - b.card_index)
+      .map((card) => ({ card }));
+
+    (activeAtom?.lessons ?? []).forEach((lesson) => {
+      [...(lesson.content_cards ?? [])]
+        .sort((a, b) => a.card_index - b.card_index)
+        .forEach((card) => {
+          steps.push({
+            card,
+            lessonTitle: lesson.title || undefined,
+          });
+        });
+    });
+
+    return steps;
+  }, [activeAtom]);
+  const totalLessonSteps = contentSteps.length + 1;
+  const isQuizStep = activeStep >= contentSteps.length;
+  const activeContentStep = contentSteps[activeStep];
   const handlePreviousStep = () =>
     setActiveStep((step) => Math.max(step - 1, 0));
   const handleNextStep = () =>
@@ -108,11 +138,13 @@ export default function ProfessionQuizPathPage() {
   const submitQuizMutation = useMutation({
     mutationFn: ({
       atomId,
-      selectedOptionIndex,
+      quiz,
+      selectedIndexes,
     }: {
       atomId: number;
-      selectedOptionIndex: 0 | 1 | 2;
-    }) => atomsApi.submitAtomQuiz(atomId, selectedOptionIndex),
+      quiz: AtomQuiz;
+      selectedIndexes: AtomQuizOptionIndex[];
+    }) => atomsApi.submitAtomQuiz(atomId, quiz, selectedIndexes),
   });
 
   const handleSelectAtom = (item: { id: number }) => {
@@ -126,14 +158,15 @@ export default function ProfessionQuizPathPage() {
     });
   };
 
-  const handleSubmitQuiz = (selectedOptionIndex: 0 | 1 | 2) => {
+  const handleSubmitQuiz = (selectedIndexes: AtomQuizOptionIndex[]) => {
     if (!activeAtom) {
       throw new Error(t.atoms.loadError);
     }
 
     return submitQuizMutation.mutateAsync({
       atomId: activeAtom.id,
-      selectedOptionIndex,
+      quiz: activeAtom.quiz,
+      selectedIndexes,
     });
   };
 
@@ -177,53 +210,85 @@ export default function ProfessionQuizPathPage() {
 
         <div className="flex items-center justify-center">
           {profession && activeAtom ? (
-            <div
-              className="w-full max-w-[200px] md:max-w-[600px]"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={totalLessonSteps}
-              aria-valuenow={Math.min(activeStep + 1, totalLessonSteps)}
-              aria-label={t.atoms.lessonStepProgress
-                .replace("{current}", String(activeStep + 1))
-                .replace("{total}", String(totalLessonSteps))}
-            >
-              <div className="flex items-center justify-center gap-1.5 md:gap-2">
-                {Array.from({ length: totalLessonSteps }).map((_, index) => {
-                  const isCompleted =
-                    index < activeStep ||
-                    (index === totalLessonSteps - 1 && !!quizResult?.passed);
-                  const isActive = !isCompleted && index === activeStep;
-                  return (
-                    <div
-                      key={index}
-                      className={cn(
-                        "h-2 min-w-[24px] flex-1 rounded-full transition-all duration-500 md:h-3 md:min-w-[48px]",
-                        isCompleted
-                          ? "bg-green-500 dark:bg-green-600"
-                          : isActive
-                            ? "bg-[#01bfff]"
-                            : "bg-white dark:bg-white/15",
-                      )}
-                    />
-                  );
-                })}
+            isQuizStep && !quizResult && quizTimer ? (
+              <div
+                className="flex w-full max-w-[220px] items-center gap-2.5 md:max-w-[520px]"
+                role="timer"
+                aria-live="off"
+                aria-label={`${quizTimer.timeLeft} seconds remaining`}
+              >
+                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white dark:bg-white/15 md:h-3">
+                  <div
+                    className={cn(
+                      "h-full rounded-full transition-[width] duration-1000 ease-linear",
+                      quizTimer.timeLeft === 0
+                        ? "bg-destructive"
+                        : quizTimer.timeLeft <= 10
+                          ? "bg-amber-500"
+                          : "bg-[#01bfff]",
+                    )}
+                    style={{
+                      width: `${Math.round((quizTimer.timeLeft / quizTimer.totalSeconds) * 100)}%`,
+                    }}
+                  />
+                </div>
+                <span
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums",
+                    quizTimer.timeLeft === 0
+                      ? "border-destructive/40 bg-destructive/10 text-destructive"
+                      : quizTimer.timeLeft <= 10
+                        ? "border-amber-400/50 bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300"
+                        : "border-slate-200/80 bg-white/80 text-slate-700 dark:border-white/15 dark:bg-white/10 dark:text-white",
+                  )}
+                >
+                  <Clock className="h-3 w-3" />
+                  {formatQuizTimer(quizTimer.timeLeft)}
+                </span>
               </div>
-            </div>
+            ) : (
+              <div
+                className="w-full max-w-[200px] md:max-w-[600px]"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={totalLessonSteps}
+                aria-valuenow={Math.min(activeStep + 1, totalLessonSteps)}
+                aria-label={t.atoms.lessonStepProgress
+                  .replace("{current}", String(activeStep + 1))
+                  .replace("{total}", String(totalLessonSteps))}
+              >
+                <div className="flex items-center justify-center gap-1.5 md:gap-2">
+                  {Array.from({ length: totalLessonSteps }).map((_, index) => {
+                    const isCompleted =
+                      index < activeStep ||
+                      (index === totalLessonSteps - 1 && !!quizResult?.passed);
+                    const isActive = !isCompleted && index === activeStep;
+                    return (
+                      <div
+                        key={index}
+                        className={cn(
+                          "h-2 min-w-[4px] flex-1 rounded-full transition-all duration-500 md:h-3",
+                          isCompleted
+                            ? "bg-green-500 dark:bg-green-600"
+                            : isActive
+                              ? "bg-[#01bfff]"
+                              : "bg-white dark:bg-white/15",
+                        )}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            )
           ) : null}
         </div>
 
         <div className="flex items-center justify-end">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
+          <GlassCloseButton
             onClick={handleCloseLesson}
             aria-label={t.atoms.closeLesson}
             title={t.atoms.closeLesson}
-            className="rounded-full bg-gray-200 text-gray-500 transition-colors hover:bg-gray-300 hover:text-gray-700 dark:bg-border/50 dark:text-gray-400 dark:hover:bg-border/70 dark:hover:text-gray-200"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          />
         </div>
       </header>
 
@@ -277,13 +342,10 @@ export default function ProfessionQuizPathPage() {
                 <QuizCard
                   key={activeAtom.id}
                   lessonLayout
-                  question={activeAtom.title}
-                  options={[
-                    activeAtom.quiz.options[0] ?? "",
-                    activeAtom.quiz.options[1] ?? "",
-                    activeAtom.quiz.options[2] ?? "",
-                  ]}
+                  quiz={activeAtom.quiz}
+                  fallbackQuestion={activeAtom.title}
                   result={quizResult}
+                  onTimerChange={setQuizTimer}
                   onRetry={() => setQuizResult(null)}
                   onContinue={handleCloseLesson}
                   onSubmit={handleSubmitQuiz}
@@ -291,49 +353,67 @@ export default function ProfessionQuizPathPage() {
                   className="mx-auto w-full max-w-[500px]"
                 />
               </div>
-            ) : (
-              <div className="flex min-h-0 flex-1 flex-col">
-                <div className="mx-auto flex w-full max-w-[500px] flex-1 flex-col items-start justify-start py-6 text-left">
-                  <h1
-                    id="active-atom-title"
-                    className="mb-6 text-xl font-semibold text-gray-900 dark:text-white sm:text-2xl"
-                  >
-                    {activeAtom.title}
-                  </h1>
-                  <ContentRenderer
-                    card={sortedContentCards[activeStep]}
-                    className="text-foreground"
-                  />
-                </div>
-                <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-[#eef3ff] dark:border-white/10 dark:bg-[#12141a]">
-                  <div className="mx-auto flex w-full max-w-xl items-center gap-3 px-8 pt-10 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:px-5 md:py-4 md:pb-4">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-lg"
-                      disabled={activeStep === 0}
-                      onClick={handlePreviousStep}
-                      aria-label={t.atoms.previousStep}
-                      className="border-gray-300 bg-gray-50 text-gray-900 hover:bg-gray-100 hover:text-gray-900 dark:border-white/20 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 dark:hover:text-white"
+            ) : activeContentStep ? (() => {
+              const { title: cardTitle, bodyCard } = splitCardHeading(
+                activeContentStep.card,
+              );
+              const displayTitle =
+                cardTitle ?? activeContentStep.lessonTitle ?? activeAtom.title;
+              const showLessonLabel =
+                Boolean(activeContentStep.lessonTitle) &&
+                activeContentStep.lessonTitle !== displayTitle;
+
+              return (
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="mx-auto flex w-full max-w-[500px] flex-1 flex-col items-start justify-start py-6 text-left">
+                    <h1
+                      id="active-atom-title"
+                      className="mb-2 text-xl font-semibold text-gray-900 dark:text-white sm:text-2xl"
                     >
-                      <ChevronLeft className="h-5 w-5" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="default"
-                      fullWidth
-                      onClick={handleNextStep}
-                      className="min-w-0 flex-1 px-2 md:px-6"
-                    >
-                      {activeStep === sortedContentCards.length - 1
-                        ? t.atoms.startQuiz
-                        : t.atoms.continueStep}
-                      <ChevronRight className="ml-1 h-4 w-4" />
-                    </Button>
+                      {displayTitle}
+                    </h1>
+                    {showLessonLabel ? (
+                      <p className="mb-4 text-sm font-medium text-muted-foreground">
+                        {activeContentStep.lessonTitle}
+                      </p>
+                    ) : (
+                      <div className="mb-4" />
+                    )}
+                    <ContentRenderer
+                      card={bodyCard}
+                      className="text-foreground"
+                    />
+                  </div>
+                  <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-[#eef3ff] dark:border-white/10 dark:bg-[#12141a]">
+                    <div className="atom-action-footer-inner mx-auto flex w-full max-w-xl items-center gap-3 px-4 pt-3 md:px-5 md:py-4 md:pb-4">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-lg"
+                        disabled={activeStep === 0}
+                        onClick={handlePreviousStep}
+                        aria-label={t.atoms.previousStep}
+                        className="border-gray-300 bg-gray-50 text-gray-900 hover:bg-gray-100 hover:text-gray-900 dark:border-white/20 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 dark:hover:text-white"
+                      >
+                        <ChevronLeft className="h-5 w-5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="default"
+                        fullWidth
+                        onClick={handleNextStep}
+                        className="min-w-0 flex-1 px-2 md:px-6"
+                      >
+                        {activeStep === contentSteps.length - 1
+                          ? t.atoms.startQuiz
+                          : t.atoms.continueStep}
+                        <ChevronRight className="ml-1 h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )
+              );
+            })() : null
           ) : null}
         </div>
       </div>

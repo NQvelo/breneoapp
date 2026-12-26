@@ -1,9 +1,13 @@
-import type { Atom, AtomSubmitResult } from "@/api/atoms";
+import type {
+  Atom,
+  AtomQuizOptionIndex,
+  AtomSubmitResult,
+} from "@/api/atoms";
 import { StoryContainer } from "./StoryContainer";
 
 interface AtomStoryViewerProps {
   atom: Atom;
-  onSubmit: (selectedOptionIndex: 0 | 1 | 2) => Promise<AtomSubmitResult>;
+  onSubmit: (selectedIndexes: AtomQuizOptionIndex[]) => Promise<AtomSubmitResult>;
   onComplete: (result: AtomSubmitResult) => void;
   onClose?: () => void;
   className?: string;
@@ -19,14 +23,8 @@ export function AtomStoryViewer({
   return (
     <StoryContainer
       cards={atom.content_cards}
-      quiz={{
-        options: [
-          atom.quiz.options[0] ?? "",
-          atom.quiz.options[1] ?? "",
-          atom.quiz.options[2] ?? "",
-        ],
-        question: atom.title,
-      }}
+      lessons={atom.lessons}
+      quiz={atom.quiz}
       atomTitle={atom.title}
       lessonTitle={atom.profession_title}
       onSubmit={onSubmit}

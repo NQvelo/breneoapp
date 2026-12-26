@@ -142,12 +142,50 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
   onClose,
 }) => {
   const [draft, setDraft] = useState("");
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const shouldAutoScrollRef = useRef(true);
+  const prevMessageCountRef = useRef(0);
+  const scrollRafRef = useRef<number | null>(null);
+
+  const handleChatScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    shouldAutoScrollRef.current = distanceFromBottom < 80;
+  };
 
   useEffect(() => {
-    if (view === "chat") {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (view !== "chat") return;
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    const isNewMessage = messages.length > prevMessageCountRef.current;
+    prevMessageCountRef.current = messages.length;
+
+    if (isNewMessage) {
+      shouldAutoScrollRef.current = true;
     }
+
+    if (!shouldAutoScrollRef.current) return;
+
+    if (scrollRafRef.current !== null) {
+      cancelAnimationFrame(scrollRafRef.current);
+    }
+
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const container = scrollContainerRef.current;
+      if (!container) return;
+      container.scrollTop = container.scrollHeight;
+    });
+
+    return () => {
+      if (scrollRafRef.current !== null) {
+        cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+    };
   }, [messages, sending, view]);
 
   const handleSubmit = (e?: React.FormEvent) => {
@@ -528,7 +566,11 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
       ) : (
         /* Text Chat View */
         <>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          <div
+            ref={scrollContainerRef}
+            onScroll={handleChatScroll}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
+          >
             {messages.length === 0 ? (
               <div className="flex min-h-full flex-col items-center justify-center py-4 text-center">
                 <BreneoAiIllustration

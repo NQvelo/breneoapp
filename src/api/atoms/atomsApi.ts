@@ -2,11 +2,18 @@ import apiClient from "@/api/auth/apiClient";
 import { API_ENDPOINTS } from "@/api/auth/endpoints";
 import type {
   Atom,
+  AtomQuiz,
+  AtomQuizOptionIndex,
   AtomSubmitResult,
   NextAtomResult,
   Profession,
   ProfessionAssignment,
 } from "./types";
+import {
+  buildSubmitQuizBody,
+  normalizeAtomLessons,
+  normalizeAtomQuiz,
+} from "./quizUtils";
 import type {
   AtomPathItem,
   AtomPathStatus,
@@ -269,14 +276,11 @@ function catalogFromPathItems(atoms: AtomPathItem[]): AtomCatalogItem[] {
 }
 
 function normalizeAtomPayload(data: Atom): Atom {
-  const options = Array.isArray(data.quiz?.options)
-    ? data.quiz.options.filter((option): option is string => typeof option === "string")
-    : [];
-
   return {
     ...data,
     content_cards: Array.isArray(data.content_cards) ? data.content_cards : [],
-    quiz: { options },
+    lessons: normalizeAtomLessons(data.lessons),
+    quiz: normalizeAtomQuiz(data.quiz),
     total_atoms:
       typeof data.total_atoms === "number" && data.total_atoms > 0
         ? data.total_atoms
@@ -513,11 +517,13 @@ export const atomsApi = {
 
   async submitAtomQuiz(
     atomId: number,
-    selectedOptionIndex: 0 | 1 | 2,
+    quiz: AtomQuiz,
+    selectedIndexes: AtomQuizOptionIndex[],
   ): Promise<AtomSubmitResult> {
+    const body = buildSubmitQuizBody(quiz, selectedIndexes);
     const { data } = await apiClient.post<AtomSubmitResult>(
       API_ENDPOINTS.ATOMS.SUBMIT(atomId),
-      { selected_option_index: selectedOptionIndex },
+      body,
     );
     return data;
   },

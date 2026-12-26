@@ -1,5 +1,5 @@
 import type { ContentCard } from "@/api/atoms";
-import { ContentRenderer } from "./ContentRenderer";
+import { ContentRenderer, splitCardHeading } from "./ContentRenderer";
 import { cn } from "@/lib/utils";
 
 interface StoryCardProps {
@@ -9,12 +9,17 @@ interface StoryCardProps {
 }
 
 export function StoryCard({ card, title, className }: StoryCardProps) {
+  const { title: extractedTitle, bodyCard } = splitCardHeading(card);
+  const displayTitle = title ?? extractedTitle;
+
   return (
     <div className={cn("flex w-full flex-col gap-3", className)}>
-      {title ? (
-        <h2 className="text-base font-semibold text-foreground">{title}</h2>
+      {displayTitle ? (
+        <h2 className="text-lg font-semibold text-foreground">
+          {displayTitle}
+        </h2>
       ) : null}
-      <ContentRenderer card={card} />
+      <ContentRenderer card={bodyCard} />
     </div>
   );
 }

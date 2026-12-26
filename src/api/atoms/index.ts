@@ -1,6 +1,21 @@
 export { atomsApi } from "./atomsApi";
+export {
+  buildSubmitQuizBody,
+  isMultiQuestionQuiz,
+  normalizeAtomLessons,
+  normalizeAtomQuiz,
+  normalizeQuizQuestions,
+} from "./quizUtils";
+export type { AtomQuizSubmitBody } from "./quizUtils";
 export type {
   Atom,
+  AtomLesson,
+  AtomMultiQuiz,
+  AtomQuiz,
+  AtomQuizOptionIndex,
+  AtomQuizQuestion,
+  AtomQuizQuestionResult,
+  AtomSingleQuiz,
   AtomSubmitResult,
   ContentCard,
   ContentType,

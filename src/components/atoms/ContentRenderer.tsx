@@ -80,6 +80,33 @@ const markdownComponents = {
   },
 };
 
+const LEADING_MARKDOWN_HEADING_RE = /^\s{0,3}#{1,6}\s+(.+?)\s*(?:\r?\n+|$)/;
+
+export function splitCardHeading(card: ContentCard): {
+  title: string | null;
+  bodyCard: ContentCard;
+} {
+  if (card.content_type !== "markdown") {
+    return { title: null, bodyCard: card };
+  }
+
+  const match = card.content_body.match(LEADING_MARKDOWN_HEADING_RE);
+  if (!match) {
+    return { title: null, bodyCard: card };
+  }
+
+  const title = match[1].trim();
+  const remainingBody = card.content_body.slice(match[0].length).trimStart();
+
+  return {
+    title: title || null,
+    bodyCard: {
+      ...card,
+      content_body: remainingBody,
+    },
+  };
+}
+
 export function ContentRenderer({ card, className }: ContentRendererProps) {
   const content = useMemo(() => {
     switch (card.content_type) {
