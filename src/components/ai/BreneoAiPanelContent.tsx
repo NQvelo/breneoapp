@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowUp,
   Clock,
@@ -7,6 +8,7 @@ import {
   Mic,
   Plus,
   RotateCcw,
+  Send,
   Square,
   Trash2,
   Volume2,
@@ -47,9 +49,12 @@ interface BreneoAiPanelContentProps {
   ttsPlayingId?: string | null;
   voiceState: VoiceCallState;
   voiceLevel: number;
+  voiceSpeechDetected?: boolean;
   voiceMuted: boolean;
   voiceTranscript: string;
   voiceReply: string;
+  voiceError?: string | null;
+  voiceWarning?: string | null;
   isMobile?: boolean;
   onToggleMute: () => void;
   onSendMessage: (text: string) => void;
@@ -58,8 +63,10 @@ interface BreneoAiPanelContentProps {
   onNewChat: () => void;
   onSelectConversation: (id: string) => void;
   onDeleteConversation: (id: string) => void;
-  onStartVoiceRecording: () => void;
-  onStopVoiceRecording: () => void;
+  onStartVoiceSession: () => void;
+  onSendVoiceNow: () => void;
+  onSkipVoiceSpeaking: () => void;
+  onRetryVoice: () => void;
   onEndVoiceCall: () => void;
   onMinimize?: () => void;
   onClose: () => void;
@@ -112,9 +119,12 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
   ttsPlayingId = null,
   voiceState,
   voiceLevel,
+  voiceSpeechDetected = false,
   voiceMuted,
   voiceTranscript,
   voiceReply,
+  voiceError = null,
+  voiceWarning = null,
   isMobile = false,
   onToggleMute,
   onSendMessage,
@@ -123,8 +133,10 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
   onNewChat,
   onSelectConversation,
   onDeleteConversation,
-  onStartVoiceRecording,
-  onStopVoiceRecording,
+  onStartVoiceSession,
+  onSendVoiceNow,
+  onSkipVoiceSpeaking,
+  onRetryVoice,
   onEndVoiceCall,
   onMinimize,
   onClose,
@@ -165,19 +177,26 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
   const voiceStatusText =
     voiceState === "listening"
       ? lang === "ka"
-        ? "გისმენ… დააჭირე გასაგზავნად"
-        : "Listening… tap mic to send"
-      : voiceState === "thinking"
+        ? "გისმენ..."
+        : "Listening..."
+      : voiceState === "processing"
         ? lang === "ka"
-          ? "ვფიქრობ…"
-          : "Thinking…"
+          ? "ვფიქრობ..."
+          : "Thinking..."
         : voiceState === "speaking"
           ? lang === "ka"
-            ? "გპასუხობ…"
-            : "Speaking…"
-          : lang === "ka"
-            ? "დააჭირე მიკროფონს სასაუბროდ"
-            : "Tap the microphone to start speaking";
+            ? "Breneo AI საუბრობს..."
+            : "Breneo AI is speaking..."
+          : voiceState === "error"
+            ? lang === "ka"
+              ? "ხმოვანი სესია შეჩერდა"
+              : "Voice session paused"
+            : lang === "ka"
+              ? "დააჭირე მიკროფონს სასაუბროდ"
+              : "Tap the microphone to start speaking";
+
+  const activeVoiceError = voiceError || (view === "voice" ? error : null);
+  const meterBars = [0.45, 0.78, 1.0, 0.82, 0.5];
 
   const { resolvedTheme } = useTheme();
   const themeAttr = resolvedTheme === "dark" ? "dark" : "light";
@@ -330,7 +349,7 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
           )}
         </div>
       ) : view === "voice" ? (
-        /* Voice Chat Mode — stays inside the floating widget on desktop and inside the modal on mobile */
+        /* Voice Chat Mode — hands-free Georgian voice conversation */
         <VoiceBeam
           type={isMobile ? "mobile" : "default"}
           level={
@@ -340,10 +359,10 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
                 ? 0.55
                 : 0
           }
-          processing={voiceState === "thinking"}
+          processing={voiceState === "processing"}
           active={
             voiceState === "listening" ||
-            voiceState === "thinking" ||
+            voiceState === "processing" ||
             voiceState === "speaking"
           }
           theme="auto"
@@ -357,11 +376,18 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "absolute h-32 w-32 rounded-full animate-ping opacity-20",
+                    "absolute h-32 w-32 rounded-full transition-transform duration-150",
                     voiceState === "listening"
-                      ? "bg-breneo-blue"
-                      : "bg-breneo-success",
+                      ? "bg-breneo-blue/20"
+                      : "animate-ping bg-breneo-success/20",
                   )}
+                  style={
+                    voiceState === "listening"
+                      ? {
+                          transform: `scale(${1 + Math.min(0.45, voiceLevel * 0.55)})`,
+                        }
+                      : undefined
+                  }
                 />
               ) : null}
               <BreneoAiIllustration
@@ -376,90 +402,144 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
             <h3 className="mt-4 text-base font-semibold text-foreground">
               {greetingTitle}
             </h3>
-            <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+            <p
+              className={cn(
+                "mt-1 max-w-xs text-sm font-medium",
+                voiceState === "error"
+                  ? "text-rose-600 dark:text-rose-300"
+                  : "text-muted-foreground",
+              )}
+              aria-live="polite"
+            >
               {voiceStatusText}
             </p>
+
+            {/* Subtle real-time mic level indicator during listening */}
+            {voiceState === "listening" ? (
+              <div
+                className="mt-3 flex h-6 items-center justify-center gap-1"
+                aria-hidden="true"
+              >
+                {meterBars.map((weight, idx) => {
+                  const scaled = Math.max(0.18, Math.min(1, voiceLevel * weight * 1.4));
+                  return (
+                    <span
+                      key={idx}
+                      className={cn(
+                        "w-1 rounded-full transition-[height,background-color] duration-100",
+                        voiceSpeechDetected
+                          ? "bg-breneo-blue"
+                          : "bg-breneo-blue/55",
+                      )}
+                      style={{ height: `${Math.round(6 + scaled * 18)}px` }}
+                    />
+                  );
+                })}
+              </div>
+            ) : null}
 
             {voiceTranscript ? (
               <p className="mt-4 line-clamp-2 max-w-xs rounded-2xl bg-muted/70 px-3 py-1.5 text-xs text-foreground">
                 “{voiceTranscript}”
               </p>
             ) : null}
-            {voiceReply && voiceState !== "thinking" ? (
+            {voiceReply && voiceState !== "processing" ? (
               <p className="mt-2 line-clamp-3 max-w-xs text-xs leading-relaxed text-muted-foreground">
                 {voiceReply}
               </p>
             ) : null}
-            {error ? (
-              <div className="mt-3 flex flex-col items-center gap-1.5">
-                <p className="text-xs text-rose-600 dark:text-rose-300">
-                  {error}
+            {voiceWarning ? (
+              <p className="mt-3 inline-flex max-w-xs items-center gap-1.5 rounded-xl bg-amber-500/10 px-3 py-1.5 text-xs text-amber-700 dark:text-amber-300">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <span>{voiceWarning}</span>
+              </p>
+            ) : null}
+            {activeVoiceError ? (
+              <div className="mt-3 flex flex-col items-center gap-2">
+                <p className="max-w-xs text-xs text-rose-600 dark:text-rose-300">
+                  {activeVoiceError}
                 </p>
-                {canRetry && onRetry ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={onRetry}
-                    className="h-7 gap-1.5 rounded-full px-3 text-xs"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    {lang === "ka" ? "თავიდან ცდა" : "Retry"}
-                  </Button>
-                ) : null}
               </div>
             ) : null}
           </div>
 
           <div
+            data-theme={themeAttr}
+            style={
+              themeAttr === "light"
+                ? ({ "--lg-edge": "rgb(0 0 0 / 0.16)" } as React.CSSProperties)
+                : undefined
+            }
             className={cn(
-              "relative z-10 flex items-center justify-center gap-5 pt-4",
+              "relative z-10 flex flex-wrap items-center justify-center gap-3 pt-4",
               isMobile && "pb-[calc(2rem+env(safe-area-inset-bottom))]",
             )}
           >
-            <Button
-              type="button"
-              size="icon"
-              disabled={voiceState === "thinking" || sending}
-              onClick={() => {
-                if (voiceState === "listening") {
-                  onStopVoiceRecording();
-                } else {
-                  onStartVoiceRecording();
-                }
-              }}
-              aria-label={
-                voiceState === "listening"
-                  ? "Stop recording"
-                  : "Start speaking"
-              }
-              className={cn(
-                "h-14 w-14 rounded-full text-white shadow-md transition-transform active:scale-95",
-                voiceState === "listening"
-                  ? "bg-rose-500 hover:bg-rose-600"
-                  : "bg-breneo-blue hover:bg-breneo-blue/90",
-              )}
-            >
-              {voiceState === "thinking" ? (
-                <Loader2 className="h-6 w-6 animate-spin" />
-              ) : (
-                <Mic className="h-6 w-6" />
-              )}
-            </Button>
+            {voiceState === "listening" ? (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onSendVoiceNow}
+                className="h-12 gap-2 rounded-full bg-breneo-blue px-5 text-sm font-medium text-white shadow-md hover:bg-breneo-blue/90"
+              >
+                <Send className="h-4 w-4" />
+                {lang === "ka" ? "ახლა გაგზავნა" : "Send now"}
+              </Button>
+            ) : voiceState === "speaking" ? (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onSkipVoiceSpeaking}
+                className="h-12 gap-2 rounded-full bg-breneo-blue px-5 text-sm font-medium text-white shadow-md hover:bg-breneo-blue/90"
+              >
+                <Mic className="h-4 w-4" />
+                {lang === "ka" ? "გამოტოვება" : "Skip"}
+              </Button>
+            ) : voiceState === "processing" ? (
+              <Button
+                type="button"
+                size="icon"
+                disabled
+                aria-label={lang === "ka" ? "ვფიქრობ..." : "Processing"}
+                className="h-12 w-12 rounded-full bg-breneo-blue text-white shadow-md opacity-90"
+              >
+                <Loader2 className="h-5 w-5 animate-spin" />
+              </Button>
+            ) : voiceState === "error" ? (
+              <GlisseButton
+                type="button"
+                variant="glass"
+                icon={<RotateCcw className="h-4 w-4" />}
+                onClick={onRetryVoice}
+                aria-label={lang === "ka" ? "თავიდან ცდა" : "Retry"}
+                className="!h-12 !px-5 text-sm font-medium"
+              >
+                <span>{lang === "ka" ? "თავიდან ცდა" : "Retry"}</span>
+              </GlisseButton>
+            ) : (
+              <Button
+                type="button"
+                onClick={onStartVoiceSession}
+                className="h-12 gap-2 rounded-full bg-breneo-blue px-5 text-sm font-medium text-white shadow-md hover:bg-breneo-blue/90"
+              >
+                <Mic className="h-4 w-4" />
+                {lang === "ka" ? "საუბრის დაწყება" : "Start voice"}
+              </Button>
+            )}
 
-            <Button
+            <GlisseButton
               type="button"
-              variant="secondary"
-              size="icon"
+              variant="glass"
+              icon={<Square className="h-3.5 w-3.5 fill-rose-500 text-rose-500" />}
               onClick={() => {
                 onEndVoiceCall();
                 onViewChange("chat");
               }}
-              aria-label={lang === "ka" ? "ხმოვანი ჩატის დახურვა" : "Close voice chat"}
-              className="h-14 w-14 rounded-full border border-border bg-white/90 text-foreground shadow-sm hover:bg-muted dark:bg-[#2b2b2b]"
+              aria-label={lang === "ka" ? "დასრულება" : "Stop voice mode"}
+              className="!h-12 !px-5 text-sm font-medium"
             >
-              <X className="h-5 w-5" />
-            </Button>
+              <span>{lang === "ka" ? "დასრულება" : "Stop"}</span>
+            </GlisseButton>
           </div>
         </div>
         </VoiceBeam>
@@ -643,7 +723,10 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={() => onViewChange("voice")}
+                  onClick={() => {
+                    onViewChange("voice");
+                    onStartVoiceSession();
+                  }}
                   aria-label={lang === "ka" ? "ხმოვანი რეჟიმი" : "Voice mode"}
                   title={lang === "ka" ? "ხმოვანი რეჟიმი" : "Voice chat"}
                   className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"

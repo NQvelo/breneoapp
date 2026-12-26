@@ -60,9 +60,12 @@ export const BreneoAiWidget: React.FC = () => {
     ttsPlayingId,
     voiceState,
     voiceLevel,
+    voiceSpeechDetected,
     voiceMuted,
     voiceTranscript,
     voiceReply,
+    voiceError,
+    voiceWarning,
     setVoiceMuted,
     refreshHistory,
     startNewConversation,
@@ -71,8 +74,10 @@ export const BreneoAiWidget: React.FC = () => {
     sendMessage,
     toggleMessageTts,
     retryLastAction,
-    startVoiceRecording,
-    stopVoiceRecording,
+    startVoiceSession,
+    sendVoiceNow,
+    skipVoiceSpeaking,
+    retryVoice,
     endVoiceSession,
   } = useBreneoAiChat();
 
@@ -90,7 +95,10 @@ export const BreneoAiWidget: React.FC = () => {
       endVoiceSession();
     }
     setView(nextView);
-  }, [clearPendingView, endVoiceSession, isOpen, pendingView, view]);
+    if (nextView === "voice") {
+      void startVoiceSession();
+    }
+  }, [clearPendingView, endVoiceSession, isOpen, pendingView, startVoiceSession, view]);
 
   useEffect(() => {
     if (!isOpen || !pendingPrompt) return;
@@ -133,9 +141,12 @@ export const BreneoAiWidget: React.FC = () => {
       ttsPlayingId={ttsPlayingId}
       voiceState={voiceState}
       voiceLevel={voiceLevel}
+      voiceSpeechDetected={voiceSpeechDetected}
       voiceMuted={voiceMuted}
       voiceTranscript={voiceTranscript}
       voiceReply={voiceReply}
+      voiceError={voiceError}
+      voiceWarning={voiceWarning}
       isMobile={isMobile}
       onToggleMute={() => setVoiceMuted((prev) => !prev)}
       onSendMessage={(text) => void sendMessage(text, "text")}
@@ -144,8 +155,10 @@ export const BreneoAiWidget: React.FC = () => {
       onNewChat={startNewConversation}
       onSelectConversation={(id) => void selectConversation(id)}
       onDeleteConversation={(id) => void deleteConversation(id)}
-      onStartVoiceRecording={() => void startVoiceRecording()}
-      onStopVoiceRecording={stopVoiceRecording}
+      onStartVoiceSession={() => void startVoiceSession()}
+      onSendVoiceNow={sendVoiceNow}
+      onSkipVoiceSpeaking={skipVoiceSpeaking}
+      onRetryVoice={() => void retryVoice()}
       onEndVoiceCall={endVoiceSession}
       onMinimize={handleMinimize}
       onClose={handleClose}

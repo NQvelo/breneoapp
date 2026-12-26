@@ -87,11 +87,16 @@ export function formatAiErrorMessage(
       };
     }
     if (err.status === 429 || err.code === "rate_limit_exceeded") {
+      const serverMsg =
+        err.message && !/^Request failed \(\d+\)$/.test(err.message)
+          ? err.message
+          : null;
       return {
         message:
-          lang === "ka"
+          serverMsg ||
+          (lang === "ka"
             ? "მოთხოვნების ლიმიტი ამოიწურა. გთხოვ, ცოტა ხანში სცადე თავიდან."
-            : "Rate limit reached. Please wait a moment and try again.",
+            : "Rate limit reached. Please wait a moment and try again."),
         code: err.code || "rate_limit_exceeded",
         status: err.status,
         retryable: false,
@@ -102,22 +107,32 @@ export function formatAiErrorMessage(
       err.code === "ai_not_configured" ||
       err.code === "ai_provider_error"
     ) {
+      const serverMsg =
+        err.message && !/^Request failed \(\d+\)$/.test(err.message)
+          ? err.message
+          : null;
       return {
         message:
-          lang === "ka"
+          serverMsg ||
+          (lang === "ka"
             ? "Breneo AI ან ხმოვანი სერვისი დროებით მიუწვდომელია."
-            : "Breneo AI or voice service is temporarily unavailable.",
+            : "Breneo AI or voice service is temporarily unavailable."),
         code: err.code || "ai_provider_error",
         status: err.status,
         retryable: false,
       };
     }
     if (err.status === 504 || err.code === "ai_timeout") {
+      const serverMsg =
+        err.message && !/^Request failed \(\d+\)$/.test(err.message)
+          ? err.message
+          : null;
       return {
         message:
-          lang === "ka"
+          serverMsg ||
+          (lang === "ka"
             ? "პასუხის დრო ამოიწურა. შეგიძლია თავიდან სცადო."
-            : "The AI request timed out. Please try again.",
+            : "The AI request timed out. Please try again."),
         code: err.code || "ai_timeout",
         status: err.status,
         retryable: true,
@@ -596,8 +611,10 @@ export const breneoAiApi = {
     signal?: AbortSignal;
   }): Promise<AiVoiceResponse> {
     const formData = new FormData();
-    const ext = params.audioBlob.type.includes("mp4") ? "mp4" : "webm";
-    formData.append("audio", params.audioBlob, `speech.${ext}`);
+    const ext = params.audioBlob.type.toLowerCase().includes("mp4")
+      ? "mp4"
+      : "webm";
+    formData.append("audio", params.audioBlob, `recording.${ext}`);
     if (params.language) {
       formData.append("language", params.language);
     }
