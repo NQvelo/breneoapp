@@ -31,12 +31,14 @@ import {
   Briefcase,
   Tag,
   ChevronDown,
+  ChevronsUpDown,
   SlidersHorizontal,
   ExternalLink,
   X,
 } from "@/components/icons";
 import { toast } from "sonner";
 import { JobFilterModal } from "@/components/jobs/JobFilterModal";
+import { JobSortModal } from "@/components/jobs/JobSortModal";
 import {
   Drawer,
   DrawerContent,
@@ -312,6 +314,7 @@ const JobSearchResultsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const isMobile = useMobile();
   const [isFilterModalOpen, setFilterModalOpen] = useState(false);
+  const [isSortModalOpen, setIsSortModalOpen] = useState(false);
   const userTopSkills = userSkills;
   const t = useTranslation();
   const { language } = useLanguage();
@@ -618,24 +621,21 @@ const JobSearchResultsPage = () => {
     [setSearchParams, searchParams],
   );
 
-  const setSortBy = (next: string) => {
+  const handleApplySort = (nextSortBy: string, nextPostedWithin: string) => {
     const params = new URLSearchParams(searchParams);
-    if (next === "relevance") params.delete("sortBy");
-    else params.set("sortBy", next);
+    if (nextSortBy === "relevance") params.delete("sortBy");
+    else params.set("sortBy", nextSortBy);
+    if (nextPostedWithin === "all") params.delete("datePosted");
+    else params.set("datePosted", nextPostedWithin);
     params.set("page", "1");
     setSearchParams(params, { replace: true });
+    setActiveFilters((current) => ({
+      ...current,
+      datePosted: nextPostedWithin === "all" ? undefined : nextPostedWithin,
+    }));
   };
 
-  const setPostedWithin = (next: string) => {
-    updateUrlWithFilters(
-      {
-        ...activeFilters,
-        datePosted: next === "all" ? undefined : next,
-      },
-      searchTerm,
-      1,
-    );
-  };
+  const isSortActive = sortBy !== "relevance" || postedWithin !== "all";
 
   const sortOptions = [
     { id: "relevance", label: t.jobs.sortByRelevance },
@@ -1015,36 +1015,25 @@ const JobSearchResultsPage = () => {
   return (
     <DashboardLayout>
       <div className="max-w-7xl mx-auto py-6 px-2 sm:px-6 lg:px-8">
-        <div className="mb-4 flex flex-nowrap items-center justify-between gap-1 md:hidden">
+        <div className="mb-4 flex items-center justify-between gap-2 md:hidden">
           <span className="min-w-0 whitespace-nowrap text-sm font-medium text-gray-700 dark:text-gray-300">
             {regularJobs.length > 0
               ? `${regularJobs.length} ${t.jobs.vacancies}`
               : `${transformedJobs.length} ${t.jobs.vacancies}`}
           </span>
-          <div className="flex min-w-0 shrink items-center justify-end gap-1 md:gap-2">
-            <ResultOptionMenu
-              label={
-                sortOptions.find((option) => option.id === sortBy)?.label ??
-                t.jobs.sortByRelevance
-              }
-              options={sortOptions}
-              value={sortBy}
-              active={sortBy !== "relevance"}
-              modal={isMobile}
-              onChange={setSortBy}
-            />
-            <ResultOptionMenu
-              label={
-                postedOptions.find((option) => option.id === postedWithin)?.label ??
-                t.jobs.postedAllTime
-              }
-              options={postedOptions}
-              value={postedWithin}
-              active={postedWithin !== "all"}
-              modal={isMobile}
-              onChange={setPostedWithin}
-            />
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsSortModalOpen(true)}
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1.5 rounded-[14px] px-4 py-2.5 text-sm font-medium transition-colors",
+              isSortActive
+                ? "bg-breneo-blue/10 text-breneo-blue"
+                : "bg-white text-gray-700 hover:bg-gray-50 dark:bg-[#3A3A3A] dark:text-gray-200 dark:hover:bg-[#444]",
+            )}
+          >
+            <ChevronsUpDown className="h-4 w-4 shrink-0" />
+            <span>{t.jobs.sort}</span>
+          </button>
         </div>
         {/* Search Bar */}
         <div className="mb-8 relative max-w-7xl mx-auto hidden md:block">
@@ -1090,12 +1079,7 @@ const JobSearchResultsPage = () => {
 
         </div>
 
-        <div className="mb-4 hidden flex-nowrap items-center gap-2 md:mx-auto md:flex md:max-w-7xl">
-          <span className="shrink-0 whitespace-nowrap text-sm font-medium text-gray-700 dark:text-gray-300">
-            {regularJobs.length > 0
-              ? `${regularJobs.length} ${t.jobs.vacancies}`
-              : `${transformedJobs.length} ${t.jobs.vacancies}`}
-          </span>
+        <div className="mb-4 hidden flex-col gap-2 md:mx-auto md:flex md:max-w-7xl">
           <JobSearchPreferenceChips
             className="mt-0 min-w-0 flex-1 flex-nowrap gap-1.5"
             jobTypes={pendingFilters.jobTypes}
@@ -1115,29 +1099,25 @@ const JobSearchResultsPage = () => {
               patchPendingFilters({ salaryMin, salaryMax, salaryByAgreement })
             }
           />
-          <div className="flex shrink-0 items-center gap-1.5">
-            <ResultOptionMenu
-              label={
-                sortOptions.find((option) => option.id === sortBy)?.label ??
-                t.jobs.sortByRelevance
-              }
-              options={sortOptions}
-              value={sortBy}
-              active={sortBy !== "relevance"}
-              modal={false}
-              onChange={setSortBy}
-            />
-            <ResultOptionMenu
-              label={
-                postedOptions.find((option) => option.id === postedWithin)?.label ??
-                t.jobs.postedAllTime
-              }
-              options={postedOptions}
-              value={postedWithin}
-              active={postedWithin !== "all"}
-              modal={false}
-              onChange={setPostedWithin}
-            />
+          <div className="flex items-center justify-between gap-2">
+            <span className="shrink-0 whitespace-nowrap text-sm font-medium text-gray-700 dark:text-gray-300">
+              {regularJobs.length > 0
+                ? `${regularJobs.length} ${t.jobs.vacancies}`
+                : `${transformedJobs.length} ${t.jobs.vacancies}`}
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsSortModalOpen(true)}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-[14px] px-4 py-2.5 text-sm font-medium transition-colors",
+                isSortActive
+                  ? "bg-breneo-blue/10 text-breneo-blue"
+                  : "bg-white text-gray-700 hover:bg-gray-50 dark:bg-[#3A3A3A] dark:text-gray-200 dark:hover:bg-[#444]",
+              )}
+            >
+              <ChevronsUpDown className="h-4 w-4 shrink-0" />
+              <span>{t.jobs.sort}</span>
+            </button>
           </div>
         </div>
 
@@ -1412,6 +1392,16 @@ const JobSearchResultsPage = () => {
           onApply={handleApplyFilters}
           onClear={handleClearFilters}
           userTopSkills={userTopSkills}
+        />
+
+        <JobSortModal
+          isOpen={isSortModalOpen}
+          onClose={() => setIsSortModalOpen(false)}
+          sortBy={sortBy}
+          postedWithin={postedWithin}
+          sortOptions={sortOptions}
+          postedOptions={postedOptions}
+          onApply={handleApplySort}
         />
       </div>
     </DashboardLayout>

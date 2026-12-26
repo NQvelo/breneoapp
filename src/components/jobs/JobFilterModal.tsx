@@ -109,9 +109,9 @@ interface FilterFormProps {
   onFiltersChange: JobFilterModalProps["onFiltersChange"];
   isMobile?: boolean;
   userTopSkills?: string[];
-  mobileView?: "main" | "workType" | "country" | "category" | "level";
+  mobileView?: "main" | "workType" | "country" | "category" | "level" | "skills";
   onMobileViewChange?: (
-    view: "main" | "workType" | "country" | "category" | "level",
+    view: "main" | "workType" | "country" | "category" | "level" | "skills",
   ) => void;
   countrySearchQuery?: string;
   onCountrySearchChange?: (query: string) => void;
@@ -174,6 +174,7 @@ const FilterForm: React.FC<FilterFormProps> = ({
       return level ? t.jobs.levels[level] : value;
     }),
   );
+  const skillsSummary = getSelectedSummary(filters.skills);
 
   // Reset search query when leaving country view
   useEffect(() => {
@@ -353,9 +354,9 @@ const FilterForm: React.FC<FilterFormProps> = ({
                 return (
                   <label
                     key={type}
-                    className="flex min-h-11 items-center gap-3 rounded-[14px] px-3 py-2.5 hover:bg-[#e4e4e4] dark:hover:bg-[#3a3a3a]"
+                    className="flex min-h-11 items-center gap-3 rounded-[14px] px-3 py-2.5 text-left hover:bg-[#e4e4e4] dark:hover:bg-[#3a3a3a]"
                   >
-                    <span className="text-sm text-gray-900 dark:text-gray-100 flex-1 min-w-0">
+                    <span className="text-left text-sm text-gray-900 dark:text-gray-100 flex-1 min-w-0">
                       {workTypeLabels[type] || type}
                     </span>
                     <Checkbox
@@ -367,8 +368,8 @@ const FilterForm: React.FC<FilterFormProps> = ({
                 );
               })}
               <div className="border-t border-[#e4e4e4] dark:border-[#3a3a3a] my-2" />
-              <label className="flex min-h-11 items-center gap-3 rounded-[14px] px-3 py-2.5 hover:bg-[#e4e4e4] dark:hover:bg-[#3a3a3a]">
-                <span className="text-sm text-gray-900 dark:text-gray-100 flex-1 min-w-0">
+              <label className="flex min-h-11 items-center gap-3 rounded-[14px] px-3 py-2.5 text-left hover:bg-[#e4e4e4] dark:hover:bg-[#3a3a3a]">
+                <span className="text-left text-sm text-gray-900 dark:text-gray-100 flex-1 min-w-0">
                   Remote Jobs Only
                 </span>
                 <Checkbox
@@ -399,9 +400,9 @@ const FilterForm: React.FC<FilterFormProps> = ({
                   return (
                     <label
                       key={city.id}
-                      className="flex min-h-11 items-center gap-2 rounded-[14px] px-3 py-2.5 hover:bg-[#e4e4e4] dark:hover:bg-[#3a3a3a]"
+                      className="flex min-h-11 items-center gap-2 rounded-[14px] px-3 py-2.5 text-left hover:bg-[#e4e4e4] dark:hover:bg-[#3a3a3a]"
                     >
-                      <span className="text-sm text-gray-900 dark:text-gray-100 flex-1 min-w-0 truncate">
+                      <span className="text-left text-sm text-gray-900 dark:text-gray-100 flex-1 min-w-0 truncate">
                         {georgianCityLabel(city, language)}
                       </span>
                       <Checkbox
@@ -431,9 +432,9 @@ const FilterForm: React.FC<FilterFormProps> = ({
                 return (
                   <label
                     key={category.value}
-                    className="flex min-h-11 items-center gap-3 rounded-[14px] px-3 py-2.5 hover:bg-[#e4e4e4] dark:hover:bg-[#3a3a3a]"
+                    className="flex min-h-11 items-center gap-3 rounded-[14px] px-3 py-2.5 text-left hover:bg-[#e4e4e4] dark:hover:bg-[#3a3a3a]"
                   >
-                    <span className="text-sm text-gray-900 dark:text-gray-100 flex-1 min-w-0">
+                    <span className="text-left text-sm text-gray-900 dark:text-gray-100 flex-1 min-w-0">
                       {t.onboarding.roleCategories[category.labelId]}
                     </span>
                     <Checkbox
@@ -462,9 +463,9 @@ const FilterForm: React.FC<FilterFormProps> = ({
                 return (
                   <label
                     key={level}
-                    className="flex min-h-11 items-center gap-3 rounded-[14px] px-3 py-2.5 hover:bg-[#e4e4e4] dark:hover:bg-[#3a3a3a]"
+                    className="flex min-h-11 items-center gap-3 rounded-[14px] px-3 py-2.5 text-left hover:bg-[#e4e4e4] dark:hover:bg-[#3a3a3a]"
                   >
-                    <span className="text-sm text-gray-900 dark:text-gray-100 flex-1 min-w-0">
+                    <span className="text-left text-sm text-gray-900 dark:text-gray-100 flex-1 min-w-0">
                       {t.jobs.levels[level]}
                     </span>
                     <Checkbox
@@ -483,29 +484,57 @@ const FilterForm: React.FC<FilterFormProps> = ({
       );
     }
 
+    if (mobileView === "skills") {
+      return (
+        <div className="flex flex-col h-full">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden">
+            <div className="space-y-1">
+              {userTopSkills.length > 0 && (
+                <div className="flex justify-end px-3 pb-2">
+                  <button
+                    type="button"
+                    onClick={handleSelectAllSkills}
+                    className="text-xs font-medium text-breneo-blue hover:text-breneo-blue/80 dark:text-breneo-blue dark:hover:text-breneo-blue/80 transition-colors"
+                  >
+                    {isAllSkillsSelected ? "Remove All" : "Select All"}
+                  </button>
+                </div>
+              )}
+              {userTopSkills.map((skill) => {
+                const isChecked = filters.skills.includes(skill);
+                return (
+                  <label
+                    key={skill}
+                    className="flex min-h-11 items-center gap-3 rounded-[14px] px-3 py-2.5 text-left hover:bg-[#e4e4e4] dark:hover:bg-[#3a3a3a]"
+                  >
+                    <span className="text-left text-sm text-gray-900 dark:text-gray-100 flex-1 min-w-0">
+                      {skill}
+                    </span>
+                    <Checkbox
+                      checked={isChecked}
+                      onCheckedChange={() => handleSkillToggle(skill)}
+                      className="h-6 w-6 shrink-0 rounded-[8px] border-[#e4e4e4] bg-white dark:border-[#3a3a3a] dark:bg-[#2c2c2c] data-[state=checked]:bg-breneo-blue data-[state=checked]:border-breneo-blue"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     // Main Filter View
     return (
       <div className="space-y-4">
-        {/* Salary Range Filter - Mobile Style */}
-        <div className="space-y-3">
-          <SalaryRangeFilter
-            minSalary={0}
-            maxSalary={20000}
-            salaryMin={filters.salaryMin}
-            salaryMax={filters.salaryMax}
-            salaryByAgreement={filters.salaryByAgreement}
-            onSalaryChange={handleSalaryChange}
-          />
-        </div>
-
         {/* Primary filters use one outlined group, matching the Growth filters. */}
-        <div className="overflow-hidden rounded-[14px] border border-gray-200 bg-transparent">
+        <div className="overflow-hidden rounded-[14px] border border-gray-200 bg-transparent text-left">
           <button
             type="button"
             onClick={() => onMobileViewChange?.("workType")}
-            className="flex items-center justify-between w-full border-b border-gray-200 px-4 py-3.5 text-gray-700 transition-colors hover:bg-gray-50"
+            className="flex items-center justify-between w-full border-b border-gray-200 px-4 py-3.5 text-left text-gray-700 transition-colors hover:bg-gray-50"
           >
-            <span className="text-sm font-medium">
+            <span className="text-left text-sm font-medium">
               {t.jobs.workType}
             </span>
             <div className="flex min-w-0 items-center gap-2">
@@ -520,9 +549,9 @@ const FilterForm: React.FC<FilterFormProps> = ({
           <button
             type="button"
             onClick={() => onMobileViewChange?.("country")}
-            className="flex items-center justify-between w-full border-b border-gray-200 px-4 py-3.5 text-gray-700 transition-colors hover:bg-gray-50"
+            className="flex items-center justify-between w-full border-b border-gray-200 px-4 py-3.5 text-left text-gray-700 transition-colors hover:bg-gray-50"
           >
-            <span className="text-sm font-medium">
+            <span className="text-left text-sm font-medium">
               {t.jobs.city}
             </span>
             <div className="flex min-w-0 items-center gap-2">
@@ -537,9 +566,9 @@ const FilterForm: React.FC<FilterFormProps> = ({
           <button
             type="button"
             onClick={() => onMobileViewChange?.("category")}
-            className="flex items-center justify-between w-full border-b border-gray-200 px-4 py-3.5 text-gray-700 transition-colors hover:bg-gray-50"
+            className="flex items-center justify-between w-full border-b border-gray-200 px-4 py-3.5 text-left text-gray-700 transition-colors hover:bg-gray-50"
           >
-            <span className="text-sm font-medium">
+            <span className="text-left text-sm font-medium">
               {t.jobs.category}
             </span>
             <div className="flex min-w-0 items-center gap-2">
@@ -554,9 +583,11 @@ const FilterForm: React.FC<FilterFormProps> = ({
           <button
             type="button"
             onClick={() => onMobileViewChange?.("level")}
-            className="flex items-center justify-between w-full px-4 py-3.5 text-gray-700 transition-colors hover:bg-gray-50"
+            className={`flex items-center justify-between w-full px-4 py-3.5 text-left text-gray-700 transition-colors hover:bg-gray-50 ${
+              userTopSkills.length > 0 ? "border-b border-gray-200" : ""
+            }`}
           >
-            <span className="text-sm font-medium">
+            <span className="text-left text-sm font-medium">
               {t.jobs.level}
             </span>
             <div className="flex min-w-0 items-center gap-2">
@@ -568,47 +599,26 @@ const FilterForm: React.FC<FilterFormProps> = ({
               <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" />
             </div>
           </button>
-        </div>
-
-        {/* Skills/Interests Filter - Mobile Style */}
-        {userTopSkills.length > 0 && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <Label className="text-sm font-medium text-gray-900 dark:text-gray-100">
+          {userTopSkills.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onMobileViewChange?.("skills")}
+              className="flex items-center justify-between w-full px-4 py-3.5 text-left text-gray-700 transition-colors hover:bg-gray-50"
+            >
+              <span className="text-left text-sm font-medium">
                 {t.jobs.interests}
-              </Label>
-              <button
-                type="button"
-                onClick={handleSelectAllSkills}
-                className="text-xs font-medium text-breneo-blue hover:text-breneo-blue/80 dark:text-breneo-blue dark:hover:text-breneo-blue/80 transition-colors"
-              >
-                {isAllSkillsSelected ? "Remove All" : "Select All"}
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {userTopSkills.map((skill) => {
-                const isSelected = filters.skills.includes(skill);
-                return (
-                  <button
-                    key={skill}
-                    type="button"
-                    onClick={() => handleSkillToggle(skill)}
-                    className={`
-                      px-4 py-2 rounded-full text-sm font-medium transition-colors border
-                      ${
-                        isSelected
-                          ? "bg-breneo-blue text-white border-breneo-blue hover:bg-breneo-blue/90 dark:bg-breneo-blue dark:text-white dark:border-breneo-blue dark:hover:bg-breneo-blue/90"
-                          : "bg-white text-gray-700 border-[#e4e4e4] hover:bg-[#e4e4e4] dark:bg-[#3A3A3A] dark:text-gray-200 dark:border-[#3a3a3a] dark:hover:bg-[#444]"
-                      }
-                    `}
-                  >
-                    {skill}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+              </span>
+              <div className="flex min-w-0 items-center gap-2">
+                {skillsSummary && (
+                  <span className="max-w-[40vw] truncate text-sm font-medium text-breneo-blue">
+                    {skillsSummary}
+                  </span>
+                )}
+                <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" />
+              </div>
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -904,7 +914,7 @@ export const JobFilterModal: React.FC<JobFilterModalProps> = ({
   const { t } = useLanguage();
   const isMobile = useMobile();
   const [mobileView, setMobileView] = useState<
-    "main" | "workType" | "country" | "category" | "level"
+    "main" | "workType" | "country" | "category" | "level" | "skills"
   >("main");
   const [showWorkTypePicker, setShowWorkTypePicker] = useState(false);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
@@ -988,8 +998,8 @@ export const JobFilterModal: React.FC<JobFilterModalProps> = ({
     // Main Filter View
     return (
       <Drawer open={isOpen} onOpenChange={onClose}>
-        <DrawerContent className="max-h-[90vh] flex flex-col bg-white backdrop-blur-none">
-          <DrawerHeader className="flex-shrink-0 border-b border-[#e4e4e4] py-3 dark:border-[#3a3a3a]">
+        <DrawerContent className="max-h-[90vh] flex flex-col bg-white backdrop-blur-none text-left">
+          <DrawerHeader className="flex-shrink-0 py-3">
             <div className="flex items-center gap-2">
               <DrawerTitle className="text-xl font-bold">
                 {mobileView === "workType"
@@ -1000,12 +1010,14 @@ export const JobFilterModal: React.FC<JobFilterModalProps> = ({
                       ? t.jobs.category
                       : mobileView === "level"
                         ? t.jobs.level
-                        : SEARCH_TITLE_KA}
+                        : mobileView === "skills"
+                          ? t.jobs.interests
+                          : SEARCH_TITLE_KA}
               </DrawerTitle>
             </div>
           </DrawerHeader>
           {mobileView === "country" && (
-            <div className="flex-shrink-0 px-6 py-3 border-b border-[#e4e4e4] dark:border-[#3a3a3a]">
+            <div className="flex-shrink-0 px-6 py-3">
               <div className="relative">
                 <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                 <Input
@@ -1031,7 +1043,7 @@ export const JobFilterModal: React.FC<JobFilterModalProps> = ({
             />
           </div>
           {mobileView === "main" && (
-            <DrawerFooter className="border-t border-[#e4e4e4] dark:border-[#3a3a3a]">
+            <DrawerFooter>
               <div
                 className={`flex gap-3 w-full ${
                   onClear ? "justify-between" : "justify-end"
@@ -1066,8 +1078,9 @@ export const JobFilterModal: React.FC<JobFilterModalProps> = ({
           {(mobileView === "workType" ||
             mobileView === "country" ||
             mobileView === "category" ||
-            mobileView === "level") && (
-            <DrawerFooter className="border-t border-[#e4e4e4] dark:border-[#3a3a3a]">
+            mobileView === "level" ||
+            mobileView === "skills") && (
+            <DrawerFooter>
               <Button
                 onClick={() => {
                   setCountrySearchQuery("");
@@ -1086,7 +1099,7 @@ export const JobFilterModal: React.FC<JobFilterModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-xl max-h-[90vh] flex flex-col bg-background backdrop-blur-none">
+      <DialogContent className="max-w-xl max-h-[90vh] flex flex-col bg-background backdrop-blur-none text-left">
         <DialogHeader className="flex-shrink-0">
           <DialogTitle>Filter Jobs</DialogTitle>
         </DialogHeader>
