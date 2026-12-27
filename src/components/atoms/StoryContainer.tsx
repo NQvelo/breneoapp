@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { GlassCloseButton } from "@/components/ui/glass-close-button";
 import {
   normalizeQuizQuestions,
+  type AtomCheckQuestionResult,
   type AtomLesson,
   type AtomQuiz,
   type AtomQuizOptionIndex,
@@ -25,6 +26,10 @@ interface StoryContainerProps {
   atomTitle: string;
   lessonTitle: string;
   onSubmit: (selectedIndexes: AtomQuizOptionIndex[]) => Promise<AtomSubmitResult>;
+  onCheckQuestion?: (
+    questionIndex: number,
+    selectedOptionIndex: AtomQuizOptionIndex,
+  ) => Promise<AtomCheckQuestionResult>;
   onComplete: (result: AtomSubmitResult) => void;
   onClose?: () => void;
   className?: string;
@@ -37,6 +42,7 @@ export function StoryContainer({
   atomTitle,
   lessonTitle,
   onSubmit,
+  onCheckQuestion,
   onComplete,
   onClose,
   className,
@@ -174,10 +180,12 @@ export function StoryContainer({
             quiz={quiz}
             fallbackQuestion={atomTitle}
             onSubmit={onSubmit}
+            onCheckQuestion={onCheckQuestion}
             onComplete={handleQuizComplete}
             onAnswered={handleQuizAnswered}
             onRetry={handleQuizRetry}
             onContinue={onClose}
+            onTimeUp={onClose}
           />
         </div>
       ),
@@ -191,6 +199,7 @@ export function StoryContainer({
     t.atoms.startQuiz,
     quiz,
     onSubmit,
+    onCheckQuestion,
     onClose,
     goToQuiz,
     handleQuizComplete,

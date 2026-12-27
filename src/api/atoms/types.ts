@@ -69,6 +69,15 @@ export interface Atom {
   }[];
 }
 
+export interface AtomCheckQuestionResult {
+  atom_id: number;
+  question_index: number;
+  selected_option_index: AtomQuizOptionIndex;
+  is_correct: boolean;
+  correct_index: number;
+  explanation: string;
+}
+
 export interface AtomQuizQuestionResult {
   question_index: number;
   is_correct: boolean;

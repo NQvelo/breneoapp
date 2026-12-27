@@ -1,5 +1,6 @@
 import type {
   Atom,
+  AtomCheckQuestionResult,
   AtomQuizOptionIndex,
   AtomSubmitResult,
 } from "@/api/atoms";
@@ -8,6 +9,10 @@ import { StoryContainer } from "./StoryContainer";
 interface AtomStoryViewerProps {
   atom: Atom;
   onSubmit: (selectedIndexes: AtomQuizOptionIndex[]) => Promise<AtomSubmitResult>;
+  onCheckQuestion?: (
+    questionIndex: number,
+    selectedOptionIndex: AtomQuizOptionIndex,
+  ) => Promise<AtomCheckQuestionResult>;
   onComplete: (result: AtomSubmitResult) => void;
   onClose?: () => void;
   className?: string;
@@ -16,6 +21,7 @@ interface AtomStoryViewerProps {
 export function AtomStoryViewer({
   atom,
   onSubmit,
+  onCheckQuestion,
   onComplete,
   onClose,
   className,
@@ -28,6 +34,7 @@ export function AtomStoryViewer({
       atomTitle={atom.title}
       lessonTitle={atom.profession_title}
       onSubmit={onSubmit}
+      onCheckQuestion={onCheckQuestion}
       onComplete={onComplete}
       onClose={onClose}
       className={className}

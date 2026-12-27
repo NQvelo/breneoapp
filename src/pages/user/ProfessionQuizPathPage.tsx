@@ -22,13 +22,10 @@ import {
   formatQuizTimer,
   type QuizTimerState,
 } from "@/components/atoms/QuizCard";
-import {
-  atomsApi,
-  type AtomQuiz,
-  type AtomQuizOptionIndex,
-  type AtomSubmitResult,
-  type ContentCard,
-} from "@/api/atoms";
+import { atomsApi, type AtomQuiz, type AtomQuizOptionIndex, type AtomSubmitResult, type ContentCard } from "@/api/atoms";
+import { COMPLETED_ATOMS_QUERY_KEY } from "@/hooks/useCompletedAtoms";
+import { useAuth } from "@/contexts/AuthContext";
+import { recordAtomQuizXp } from "@/lib/atomQuizXp";
 import { Button } from "@/components/ui/button";
 import { GlassCloseButton } from "@/components/ui/glass-close-button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,6 +34,7 @@ import { useTranslation } from "@/contexts/LanguageContext";
 import { cn } from "@/lib/utils";
 
 export default function ProfessionQuizPathPage() {
+  const { user } = useAuth();
   const { professionId: professionIdParam, atomId: atomIdParam } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -158,6 +156,21 @@ export default function ProfessionQuizPathPage() {
     });
   };
 
+  const handleCheckQuestion = (
+    questionIndex: number,
+    selectedOptionIndex: AtomQuizOptionIndex,
+  ) => {
+    if (!activeAtom) {
+      throw new Error(t.atoms.loadError);
+    }
+
+    return atomsApi.checkAtomQuestion(
+      activeAtom.id,
+      questionIndex,
+      selectedOptionIndex,
+    );
+  };
+
   const handleSubmitQuiz = (selectedIndexes: AtomQuizOptionIndex[]) => {
     if (!activeAtom) {
       throw new Error(t.atoms.loadError);
@@ -174,12 +187,29 @@ export default function ProfessionQuizPathPage() {
     if (!profession || !activeAtom) return;
 
     setQuizResult(result);
-    if (!result.passed) return;
+    if (result.passed || result.is_completed) {
+      atomsApi.rememberCompletedAtom(profession.id, activeAtom);
+    }
+    if (result.passed && result.score_percentage >= 80) {
+      const earnedXp =
+        typeof result.correct_count === "number"
+          ? result.correct_count
+          : Array.isArray(result.results)
+            ? result.results.filter((item) => item.is_correct).length
+            : result.is_correct
+              ? 1
+              : 0;
+      recordAtomQuizXp(user?.id, activeAtom.id, earnedXp);
+    }
 
-    atomsApi.rememberCompletedAtom(profession.id, activeAtom);
-    await queryClient.invalidateQueries({
-      queryKey: ["atoms", "path", profession.id],
-    });
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["atoms", "path", profession.id],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: COMPLETED_ATOMS_QUERY_KEY,
+      }),
+    ]);
     await refetchPath();
   };
 
@@ -198,7 +228,7 @@ export default function ProfessionQuizPathPage() {
 
   const lessonView = atomIdParam ? (
     <div className="fixed inset-0 z-[45] flex h-[100dvh] w-full flex-col bg-[#eef3ff] text-slate-900 animate-in fade-in duration-300 dark:bg-[#12141a] dark:text-white">
-      <header className="grid w-full grid-cols-[1fr_auto_1fr] items-center px-6 py-6 md:grid-cols-3 md:px-8 md:py-6">
+      <header className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-4 md:grid-cols-3 md:gap-4 md:px-8 md:py-6">
         <div className="flex items-center justify-start">
           <img
             src="/lovable-uploads/breneo-only-logo.png"
@@ -212,12 +242,12 @@ export default function ProfessionQuizPathPage() {
           {profession && activeAtom ? (
             isQuizStep && !quizResult && quizTimer ? (
               <div
-                className="flex w-full max-w-[220px] items-center gap-2.5 md:max-w-[520px]"
+                className="flex w-full max-w-full items-center gap-2 md:max-w-[520px] md:gap-2.5"
                 role="timer"
                 aria-live="off"
                 aria-label={`${quizTimer.timeLeft} seconds remaining`}
               >
-                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white dark:bg-white/15 md:h-3">
+                <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white dark:bg-white/15 md:h-3">
                   <div
                     className={cn(
                       "h-full rounded-full transition-[width] duration-1000 ease-linear",
@@ -248,7 +278,7 @@ export default function ProfessionQuizPathPage() {
               </div>
             ) : (
               <div
-                className="w-full max-w-[200px] md:max-w-[600px]"
+                className="w-full max-w-full md:max-w-[600px]"
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={totalLessonSteps}
@@ -346,10 +376,12 @@ export default function ProfessionQuizPathPage() {
                   fallbackQuestion={activeAtom.title}
                   result={quizResult}
                   onTimerChange={setQuizTimer}
+                  onTimeUp={handleCloseLesson}
                   onRetry={() => setQuizResult(null)}
                   onContinue={handleCloseLesson}
                   onSubmit={handleSubmitQuiz}
-                  onComplete={(result) => void handleQuizComplete(result)}
+                  onCheckQuestion={handleCheckQuestion}
+                  onComplete={handleQuizComplete}
                   className="mx-auto w-full max-w-[500px]"
                 />
               </div>

@@ -3,7 +3,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LanguageContext";
 import {
   useUserXp,
-  XP_PER_ATOM_COMPLETION,
   XP_PER_COURSE_ENROLLMENT,
 } from "@/hooks/useUserXp";
 import {
@@ -31,7 +30,7 @@ import {
 } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { useMobile } from "@/hooks/use-mobile";
-import { GraduationCap, Zap } from "@/components/icons";
+import { GraduationCap } from "@/components/icons";
 
 const STORAGE_KEY_PREFIX = "xp_last_seen_counts";
 
@@ -204,11 +203,8 @@ export function XpGainedModal() {
       0,
       current.courseEnrollmentsCount - seen.courseEnrollmentsCount,
     );
-    const newAtoms = Math.max(
-      0,
-      current.atomCompletionsCount - seen.atomCompletionsCount,
-    );
-    if (newCourses === 0 && newAtoms === 0) return;
+    // Atom quiz completions already show their own QuizResultModal with exact XP earned.
+    if (newCourses === 0) return;
 
     const stillOpen = openRef.current;
     setGained((prev) => {
@@ -216,8 +212,7 @@ export function XpGainedModal() {
       return {
         courseEnrollmentsCount:
           (base?.courseEnrollmentsCount ?? 0) + newCourses,
-        atomCompletionsCount:
-          (base?.atomCompletionsCount ?? 0) + newAtoms,
+        atomCompletionsCount: 0,
       };
     });
     openRef.current = true;
@@ -234,9 +229,7 @@ export function XpGainedModal() {
 
   const coursesXp =
     (gained?.courseEnrollmentsCount ?? 0) * XP_PER_COURSE_ENROLLMENT;
-  const atomsXp =
-    (gained?.atomCompletionsCount ?? 0) * XP_PER_ATOM_COMPLETION;
-  const gainedXp = coursesXp + atomsXp;
+  const gainedXp = coursesXp;
 
   const rows = [
     gained && gained.courseEnrollmentsCount > 0
@@ -251,20 +244,6 @@ export function XpGainedModal() {
                   String(gained.courseEnrollmentsCount),
                 ),
           xp: coursesXp,
-        }
-      : null,
-    gained && gained.atomCompletionsCount > 0
-      ? {
-          key: "atoms",
-          icon: Zap,
-          label:
-            gained.atomCompletionsCount === 1
-              ? t.xpGained.atomCompletion
-              : t.xpGained.atomCompletions.replace(
-                  "{count}",
-                  String(gained.atomCompletionsCount),
-                ),
-          xp: atomsXp,
         }
       : null,
   ].filter((row): row is NonNullable<typeof row> => row !== null);

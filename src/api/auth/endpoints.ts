@@ -76,6 +76,8 @@ export const API_ENDPOINTS = {
     DETAIL: (atomId: number) => `/api/v1/atoms/${atomId}/`,
     NEXT_ATOM: (professionId: number) =>
       `/api/v1/professions/${professionId}/next-atom/`,
+    CHECK_QUESTION: (atomId: number) =>
+      `/api/v1/atoms/${atomId}/check-question/`,
     SUBMIT: (atomId: number) => `/api/v1/atoms/${atomId}/submit/`,
   },
   /** In-app notifications (Django — not Supabase) */

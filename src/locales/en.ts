@@ -920,6 +920,7 @@ export const en = {
     correctAnswer: "Correct answer",
     seeAnswer: "See answer",
     retryQuiz: "Try again",
+    quizDone: "Done",
     continueLearning: "Continue learning",
     readyToLearn: "Up next",
     startLesson: "Start lesson",

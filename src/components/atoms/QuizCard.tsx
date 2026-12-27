@@ -9,6 +9,7 @@ import {
 import { ChevronLeft, ChevronRight, Clock, Loader2 } from "@/components/icons";
 import {
   normalizeQuizQuestions,
+  type AtomCheckQuestionResult,
   type AtomQuiz,
   type AtomQuizOptionIndex,
   type AtomSubmitResult,
@@ -16,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/contexts/LanguageContext";
 import { cn } from "@/lib/utils";
+import { QuizResultModal } from "./QuizResultModal";
 
 export const QUESTION_DURATION_SECONDS = 30; // 0.5 min per question
 
@@ -32,6 +34,30 @@ export function formatQuizTimer(seconds: number): string {
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (error && typeof error === "object") {
+    const response = (
+      error as {
+        response?: { data?: { detail?: unknown; error?: unknown; message?: unknown } };
+      }
+    ).response;
+    const data = response?.data;
+    if (typeof data?.detail === "string" && data.detail.trim()) {
+      return data.detail;
+    }
+    if (typeof data?.error === "string" && data.error.trim()) {
+      return data.error;
+    }
+    if (typeof data?.message === "string" && data.message.trim()) {
+      return data.message;
+    }
+  }
+  if (error instanceof Error && error.message.trim()) {
+    return error.message;
+  }
+  return fallback;
 }
 
 function ActionFooter({
@@ -59,9 +85,14 @@ interface QuizCardProps {
   quiz: AtomQuiz;
   fallbackQuestion?: string;
   onSubmit: (selectedIndexes: AtomQuizOptionIndex[]) => Promise<AtomSubmitResult>;
-  onComplete: (result: AtomSubmitResult) => void;
+  onCheckQuestion?: (
+    questionIndex: number,
+    selectedOptionIndex: AtomQuizOptionIndex,
+  ) => Promise<AtomCheckQuestionResult>;
+  onComplete: (result: AtomSubmitResult) => void | Promise<void>;
   onAnswered?: () => void;
   onTimerChange?: (state: QuizTimerState | null) => void;
+  onTimeUp?: () => void;
   result?: AtomSubmitResult | null;
   onRetry?: () => void;
   onContinue?: () => void;
@@ -73,9 +104,11 @@ export function QuizCard({
   quiz,
   fallbackQuestion,
   onSubmit,
+  onCheckQuestion,
   onComplete,
   onAnswered,
   onTimerChange,
+  onTimeUp,
   result = null,
   onRetry,
   onContinue,
@@ -95,12 +128,24 @@ export function QuizCard({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showAnswer, setShowAnswer] = useState(false);
   const [localResult, setLocalResult] = useState<AtomSubmitResult | null>(null);
+  const [checkedResults, setCheckedResults] = useState<
+    Record<number, AtomCheckQuestionResult>
+  >({});
+  const [checkingQuestionIndex, setCheckingQuestionIndex] = useState<
+    number | null
+  >(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const [isSavingOnDone, setIsSavingOnDone] = useState(false);
+  const [hasSavedToBackend, setHasSavedToBackend] = useState(false);
+  const quizStartRef = useRef<number>(Date.now());
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const activeResult = result ?? localResult;
   const isLastQuestion = currentQuestionIndex >= questions.length - 1;
   const activeQuestion = questions[currentQuestionIndex];
   const currentSelection = selectedIndexes[currentQuestionIndex] ?? null;
   const isCurrentAnswered = currentSelection !== null;
+  const isCheckingCurrent = checkingQuestionIndex === currentQuestionIndex;
 
   const answeredCount = selectedIndexes.filter((idx) => idx !== null).length;
   const allAnswered =
@@ -114,6 +159,37 @@ export function QuizCard({
     typeof activeQuestion?.correct_index === "number" &&
     activeQuestion.correct_index >= 0;
 
+  const currentFeedback = useMemo(() => {
+    const remote = checkedResults[currentQuestionIndex];
+    if (remote) {
+      return {
+        is_correct: remote.is_correct,
+        correct_index: remote.correct_index,
+        explanation: remote.explanation,
+      };
+    }
+
+    if (
+      hasLocalAnswerKey &&
+      currentSelection !== null &&
+      typeof activeQuestion?.correct_index === "number"
+    ) {
+      return {
+        is_correct: currentSelection === activeQuestion.correct_index,
+        correct_index: activeQuestion.correct_index,
+        explanation: activeQuestion.explanation ?? "",
+      };
+    }
+
+    return null;
+  }, [
+    checkedResults,
+    currentQuestionIndex,
+    hasLocalAnswerKey,
+    currentSelection,
+    activeQuestion,
+  ]);
+
   // Reset quiz state whenever questions change
   useEffect(() => {
     setCurrentQuestionIndex(0);
@@ -122,6 +198,13 @@ export function QuizCard({
     setSubmitError(null);
     setShowAnswer(false);
     setLocalResult(null);
+    setCheckedResults({});
+    setCheckingQuestionIndex(null);
+    setCheckError(null);
+    setIsSavingOnDone(false);
+    setHasSavedToBackend(false);
+    quizStartRef.current = Date.now();
+    setElapsedSeconds(0);
   }, [questions]);
 
   // Reset 30s countdown whenever moving to another question
@@ -164,20 +247,26 @@ export function QuizCard({
 
   const submitAnswers = useCallback(
     async (answers: AtomQuizOptionIndex[]) => {
-      if (isSubmitting) return;
+      if (isSubmitting) return null;
 
       setIsSubmitting(true);
       setSubmitError(null);
 
       try {
+        setElapsedSeconds(
+          Math.max(1, Math.round((Date.now() - quizStartRef.current) / 1000)),
+        );
         const submitResult = await onSubmit(answers);
         setLocalResult(submitResult);
+        setHasSavedToBackend(true);
         onAnswered?.();
-        onComplete(submitResult);
+        await onComplete(submitResult);
+        return submitResult;
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "Failed to save your answer.";
-        setSubmitError(message);
+        setSubmitError(
+          getApiErrorMessage(error, "Failed to save your answer."),
+        );
+        return null;
       } finally {
         setIsSubmitting(false);
       }
@@ -185,10 +274,118 @@ export function QuizCard({
     [isSubmitting, onSubmit, onAnswered, onComplete],
   );
 
+  const buildPreviewResultFromChecks = useCallback((): AtomSubmitResult | null => {
+    if (questions.length === 0) return null;
+
+    const perQuestion = questions.map((question, index) => {
+      const checked = checkedResults[index];
+      if (checked) {
+        return {
+          question_index: index,
+          is_correct: checked.is_correct,
+          correct_index: checked.correct_index,
+          explanation: checked.explanation,
+        };
+      }
+      if (
+        typeof question.correct_index === "number" &&
+        question.correct_index >= 0 &&
+        selectedIndexes[index] !== null
+      ) {
+        return {
+          question_index: index,
+          is_correct: selectedIndexes[index] === question.correct_index,
+          correct_index: question.correct_index,
+          explanation: question.explanation ?? "",
+        };
+      }
+      return null;
+    });
+
+    if (perQuestion.some((item) => item === null)) return null;
+
+    const results = perQuestion as NonNullable<(typeof perQuestion)[number]>[];
+    const correctCount = results.filter((item) => item.is_correct).length;
+    const totalQuestions = results.length;
+    const scorePercentage =
+      totalQuestions > 0 ? (correctCount / totalQuestions) * 100 : 0;
+    const passed = scorePercentage >= 80;
+
+    return {
+      atom_id: checkedResults[0]?.atom_id ?? 0,
+      profession_id: 0,
+      score_percentage: scorePercentage,
+      is_completed: passed,
+      requires_retake: !passed,
+      passed,
+      is_correct: results[0]?.is_correct ?? false,
+      correct_index: results[0]?.correct_index ?? 0,
+      explanation: results[0]?.explanation ?? "",
+      correct_count: correctCount,
+      total_questions: totalQuestions,
+      results,
+      last_attempted_at: new Date().toISOString(),
+    };
+  }, [questions, checkedResults, selectedIndexes]);
+
   const handleSubmit = useCallback(async () => {
     if (!allAnswered || isSubmitting) return;
+
+    const preview = buildPreviewResultFromChecks();
+    if (preview) {
+      setElapsedSeconds(
+        Math.max(1, Math.round((Date.now() - quizStartRef.current) / 1000)),
+      );
+      setSubmitError(null);
+      setLocalResult(preview);
+      setHasSavedToBackend(false);
+      onAnswered?.();
+      return;
+    }
+
     await submitAnswers(selectedIndexes as AtomQuizOptionIndex[]);
-  }, [allAnswered, isSubmitting, selectedIndexes, submitAnswers]);
+  }, [
+    allAnswered,
+    isSubmitting,
+    buildPreviewResultFromChecks,
+    selectedIndexes,
+    submitAnswers,
+    onAnswered,
+  ]);
+
+  const handleDone = useCallback(async () => {
+    if (isSavingOnDone) return;
+
+    if (hasSavedToBackend || !allAnswered) {
+      onContinue?.();
+      return;
+    }
+
+    setIsSavingOnDone(true);
+    setSubmitError(null);
+
+    try {
+      const submitResult = await onSubmit(
+        selectedIndexes as AtomQuizOptionIndex[],
+      );
+      setLocalResult(submitResult);
+      setHasSavedToBackend(true);
+      await onComplete(submitResult);
+      onContinue?.();
+    } catch (error) {
+      setSubmitError(getApiErrorMessage(error, "Failed to save your answer."));
+    } finally {
+      setIsSavingOnDone(false);
+    }
+  }, [
+    isSavingOnDone,
+    hasSavedToBackend,
+    allAnswered,
+    onContinue,
+    onSubmit,
+    selectedIndexes,
+    onComplete,
+  ]);
 
   const handleSubmitRef = useRef(handleSubmit);
   handleSubmitRef.current = handleSubmit;
@@ -196,6 +393,11 @@ export function QuizCard({
   const handleTimeoutRef = useRef<() => void>(() => {});
   handleTimeoutRef.current = () => {
     if (activeResult || isSubmitting || isCurrentAnswered) return;
+
+    if (onTimeUp) {
+      onTimeUp();
+      return;
+    }
 
     if (isLastQuestion && allAnswered) {
       void handleSubmitRef.current();
@@ -250,9 +452,32 @@ export function QuizCard({
     nextIndexes[questionIndex] = optionIndex;
     setSelectedIndexes(nextIndexes);
     setSubmitError(null);
+    setCheckError(null);
 
-    // For legacy single-question quizzes without local answer keys, submit
-    // immediately so the backend returns correctness and explanation right away.
+    if (onCheckQuestion && !hasLocalAnswerKey) {
+      setCheckingQuestionIndex(questionIndex);
+      void onCheckQuestion(questionIndex, optionIndex)
+        .then((checkResult) => {
+          setCheckedResults((prev) => ({
+            ...prev,
+            [questionIndex]: checkResult,
+          }));
+        })
+        .catch((error) => {
+          setCheckError(
+            getApiErrorMessage(error, "Failed to check your answer."),
+          );
+        })
+        .finally(() => {
+          setCheckingQuestionIndex((prev) =>
+            prev === questionIndex ? null : prev,
+          );
+        });
+      return;
+    }
+
+    // For legacy single-question quizzes without local answer keys or check endpoint,
+    // submit immediately so the backend returns correctness and explanation right away.
     if (!isMultiQuestion && !hasLocalAnswerKey) {
       void submitAnswers([optionIndex]);
     }
@@ -260,11 +485,13 @@ export function QuizCard({
 
   const handlePreviousQuestion = () => {
     if (currentQuestionIndex <= 0 || isSubmitting) return;
+    setCheckError(null);
     setCurrentQuestionIndex((prev) => prev - 1);
   };
 
   const handleNextQuestion = () => {
     if (isLastQuestion || isSubmitting) return;
+    setCheckError(null);
     setCurrentQuestionIndex((prev) => Math.min(prev + 1, questions.length - 1));
   };
 
@@ -276,6 +503,13 @@ export function QuizCard({
     setSubmitError(null);
     setShowAnswer(false);
     setLocalResult(null);
+    setCheckedResults({});
+    setCheckingQuestionIndex(null);
+    setCheckError(null);
+    setIsSavingOnDone(false);
+    setHasSavedToBackend(false);
+    quizStartRef.current = Date.now();
+    setElapsedSeconds(0);
     onRetry?.();
   };
 
@@ -402,67 +636,20 @@ export function QuizCard({
     </Button>
   );
 
-  // Results summary view (no full answer list repeated at the end)
+  // Results modal styled like XpGainedModal (no inline result summary)
   if (activeResult) {
     return (
-      <div
-        className={cn(
-          "flex w-full flex-col gap-5",
-          lessonLayout && "flex-1",
-          className,
-        )}
-      >
-        <div
-          className={cn(
-            "rounded-2xl border p-6 text-center text-sm",
-            activeResult.passed
-              ? "border-green-300 bg-green-50 text-green-900 dark:border-green-400/30 dark:bg-green-400/10 dark:text-green-100"
-              : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-100",
-          )}
-        >
-          <p className="text-xl font-bold">
-            {activeResult.passed
-              ? t.atoms.correctStatus
-              : `${t.atoms.incorrectStatus}.`}
-          </p>
-          {scorePercentage !== null ? (
-            <p className="mt-2 text-3xl font-extrabold tabular-nums">
-              {scorePercentage}%
-              {typeof correctCount === "number" && totalCount > 0 ? (
-                <span className="ml-2 text-base font-semibold opacity-80">
-                  ({correctCount}/{totalCount})
-                </span>
-              ) : null}
-            </p>
-          ) : null}
-          <p className="mt-3 leading-5">
-            {!isMultiQuestion && activeResult.explanation
-              ? activeResult.explanation
-              : activeResult.passed
-                ? t.atoms.passedToast
-                : t.atoms.failedToast}
-          </p>
-          {!isMultiQuestion && (showAnswer || activeResult.passed) ? (
-            <p className="mt-3 leading-5">
-              <span className="font-semibold">{t.atoms.correctAnswer}: </span>
-              {questions[0]?.options[activeResult.correct_index] ?? ""}
-            </p>
-          ) : null}
-        </div>
-
-        {lessonLayout ? (
-          <>
-            <ActionFooter className="md:hidden">{resultActions}</ActionFooter>
-            <ActionFooter className="hidden md:block">
-              <div className="flex w-full items-center gap-3">
-                {resultActions}
-              </div>
-            </ActionFooter>
-          </>
-        ) : (
-          <div className="mt-2">{resultActions}</div>
-        )}
-      </div>
+      <QuizResultModal
+        open={Boolean(activeResult)}
+        result={activeResult}
+        totalQuestions={questions.length}
+        elapsedSeconds={elapsedSeconds}
+        isSaving={isSavingOnDone}
+        error={submitError}
+        onContinue={() => void handleDone()}
+        onRetry={handleRetry}
+        onClose={() => void handleDone()}
+      />
     );
   }
 
@@ -471,11 +658,6 @@ export function QuizCard({
     activeQuestion?.question ||
     fallbackQuestion ||
     t.atoms.quizDefaultQuestion;
-
-  const isLocalCorrect =
-    isCurrentAnswered &&
-    hasLocalAnswerKey &&
-    currentSelection === activeQuestion?.correct_index;
 
   return (
     <div
@@ -528,7 +710,7 @@ export function QuizCard({
           </div>
         </div>
       ) : isMultiQuestion ? (
-        <p className="text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <p className="text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Question {currentQuestionIndex + 1} / {questions.length}
         </p>
       ) : null}
@@ -537,10 +719,10 @@ export function QuizCard({
         <div className="flex flex-col gap-4">
           <p
             className={cn(
-              "font-semibold text-gray-800 dark:text-foreground",
+              "text-left font-semibold text-gray-800 dark:text-foreground",
               lessonLayout
-                ? "text-center text-2xl leading-snug text-gray-900 dark:text-white sm:text-3xl"
-                : "text-xl leading-snug",
+                ? "text-lg leading-snug text-gray-900 dark:text-white sm:text-xl"
+                : "text-base leading-snug",
             )}
           >
             {questionTitle}
@@ -551,14 +733,12 @@ export function QuizCard({
               const optionNumber = optIndex + 1;
               const isSelected = currentSelection === optIndex;
               const isCorrectOption =
-                isCurrentAnswered &&
-                hasLocalAnswerKey &&
-                activeQuestion.correct_index === optIndex;
+                Boolean(currentFeedback) &&
+                currentFeedback?.correct_index === optIndex;
               const isIncorrectSelection =
-                isCurrentAnswered &&
-                hasLocalAnswerKey &&
-                isSelected &&
-                !isLocalCorrect;
+                Boolean(currentFeedback) &&
+                !currentFeedback?.is_correct &&
+                isSelected;
 
               return (
                 <button
@@ -639,29 +819,37 @@ export function QuizCard({
       ) : null}
 
       {/* Immediate feedback once user taps an answer */}
-      {isCurrentAnswered && hasLocalAnswerKey ? (
+      {isCheckingCurrent ? (
+        <div className="flex items-center justify-center gap-2 rounded-xl border border-border bg-white/70 px-4 py-3 text-sm text-muted-foreground dark:bg-white/5">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          <span>{t.atoms.savingAnswer}</span>
+        </div>
+      ) : currentFeedback ? (
         <div
           className={cn(
             "rounded-xl border p-4 text-sm",
-            isLocalCorrect
+            currentFeedback.is_correct
               ? "border-green-300 bg-green-50 text-green-900 dark:border-green-400/30 dark:bg-green-400/10 dark:text-green-100"
               : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-100",
           )}
         >
           <p className="font-semibold">
-            {isLocalCorrect ? t.atoms.correctStatus : t.atoms.incorrectStatus}
+            {currentFeedback.is_correct
+              ? t.atoms.correctStatus
+              : t.atoms.incorrectStatus}
           </p>
-          {activeQuestion?.explanation ? (
-            <p className="mt-1 leading-5">{activeQuestion.explanation}</p>
+          {currentFeedback.explanation ? (
+            <p className="mt-1 leading-5">{currentFeedback.explanation}</p>
           ) : null}
-          {!isLocalCorrect &&
-          typeof activeQuestion?.correct_index === "number" ? (
+          {!currentFeedback.is_correct && activeQuestion ? (
             <p className="mt-2 leading-5">
               <span className="font-semibold">{t.atoms.correctAnswer}: </span>
-              {activeQuestion.options[activeQuestion.correct_index] ?? ""}
+              {activeQuestion.options[currentFeedback.correct_index] ?? ""}
             </p>
           ) : null}
         </div>
+      ) : checkError ? (
+        <p className="text-center text-sm text-destructive">{checkError}</p>
       ) : null}
 
       {isTimeUp && !isCurrentAnswered ? (

@@ -10,6 +10,7 @@ export { StoryCard } from "./StoryCard";
 export { StoryProgressBar } from "./StoryProgressBar";
 export { ContentRenderer } from "./ContentRenderer";
 export { QuizCard } from "./QuizCard";
+export { QuizResultModal } from "./QuizResultModal";
 export { AtomStoryViewer } from "./AtomStoryViewer";
 export { ProfessionPicker } from "./ProfessionPicker";
 export { LearningPathHeader } from "./LearningPathHeader";

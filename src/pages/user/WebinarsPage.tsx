@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle } from "@/components/icons";
 import { toast } from "sonner";
+import { COMPLETED_ATOMS_QUERY_KEY } from "@/hooks/useCompletedAtoms";
+import { useAuth } from "@/contexts/AuthContext";
+import { recordAtomQuizXp } from "@/lib/atomQuizXp";
 import {
   atomsApi,
   type Atom,
@@ -24,6 +27,7 @@ import { PathComplete } from "@/components/atoms/PathComplete";
 type PageView = "loading" | "picker" | "path" | "complete" | "empty" | "error";
 
 const WebinarsPage = () => {
+  const { user } = useAuth();
   const t = useTranslation();
   const queryClient = useQueryClient();
 
@@ -162,6 +166,21 @@ const WebinarsPage = () => {
     }
   };
 
+  const handleCheckQuestion = async (
+    questionIndex: number,
+    selectedOptionIndex: AtomQuizOptionIndex,
+  ) => {
+    if (!currentAtom) {
+      throw new Error(t.atoms.loadError);
+    }
+
+    return atomsApi.checkAtomQuestion(
+      currentAtom.id,
+      questionIndex,
+      selectedOptionIndex,
+    );
+  };
+
   const handleSubmitQuiz = async (
     selectedIndexes: AtomQuizOptionIndex[],
   ): Promise<AtomSubmitResult> => {
@@ -179,18 +198,36 @@ const WebinarsPage = () => {
   const handleQuizComplete = async (result: AtomSubmitResult) => {
     if (!selectedProfession) return;
 
+    if ((result.passed || result.is_completed) && currentAtom) {
+      atomsApi.rememberCompletedAtom(selectedProfession.id, currentAtom);
+    }
+    if (result.passed && result.score_percentage >= 80 && currentAtom) {
+      const earnedXp =
+        typeof result.correct_count === "number"
+          ? result.correct_count
+          : Array.isArray(result.results)
+            ? result.results.filter((item) => item.is_correct).length
+            : result.is_correct
+              ? 1
+              : 0;
+      recordAtomQuizXp(user?.id, currentAtom.id, earnedXp);
+    }
+
     if (result.passed) {
-      if (currentAtom) {
-        atomsApi.rememberCompletedAtom(selectedProfession.id, currentAtom);
-      }
       toast.success(t.atoms.passedToast);
-      await queryClient.invalidateQueries({
-        queryKey: ["atoms", "path", selectedProfession.id],
-      });
-      await refetchAtomPath();
     } else {
       toast.error(t.atoms.failedToast);
     }
+
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["atoms", "path", selectedProfession.id],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: COMPLETED_ATOMS_QUERY_KEY,
+      }),
+    ]);
+    await refetchAtomPath();
   };
 
   const handleChooseAnotherPath = () => {
@@ -331,6 +368,7 @@ const WebinarsPage = () => {
             key={`${currentAtom.id}-${storySession}`}
             atom={currentAtom}
             onSubmit={handleSubmitQuiz}
+            onCheckQuestion={handleCheckQuestion}
             onComplete={handleQuizComplete}
             onClose={() => setIsStoryOpen(false)}
             className="h-full w-full"

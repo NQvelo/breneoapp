@@ -9,6 +9,7 @@ export {
 export type { AtomQuizSubmitBody } from "./quizUtils";
 export type {
   Atom,
+  AtomCheckQuestionResult,
   AtomLesson,
   AtomMultiQuiz,
   AtomQuiz,

@@ -926,6 +926,7 @@ export const ka = {
     correctAnswer: "სწორი პასუხი",
     seeAnswer: "პასუხის ნახვა",
     retryQuiz: "თავიდან ცდა",
+    quizDone: "დასრულება",
     continueLearning: "სწავლის გაგრძელება",
     readyToLearn: "შემდეგი",
     startLesson: "გაკვეთილის დაწყება",

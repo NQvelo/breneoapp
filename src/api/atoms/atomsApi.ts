@@ -2,6 +2,7 @@ import apiClient from "@/api/auth/apiClient";
 import { API_ENDPOINTS } from "@/api/auth/endpoints";
 import type {
   Atom,
+  AtomCheckQuestionResult,
   AtomQuiz,
   AtomQuizOptionIndex,
   AtomSubmitResult,
@@ -513,6 +514,21 @@ export const atomsApi = {
       }
       throw error;
     }
+  },
+
+  async checkAtomQuestion(
+    atomId: number,
+    questionIndex: number,
+    selectedOptionIndex: AtomQuizOptionIndex,
+  ): Promise<AtomCheckQuestionResult> {
+    const { data } = await apiClient.post<AtomCheckQuestionResult>(
+      API_ENDPOINTS.ATOMS.CHECK_QUESTION(atomId),
+      {
+        question_index: questionIndex,
+        selected_option_index: selectedOptionIndex,
+      },
+    );
+    return data;
   },
 
   async submitAtomQuiz(
