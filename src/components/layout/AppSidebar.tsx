@@ -16,7 +16,6 @@ import {
   Sparkles,
   Users,
 } from "@/components/icons";
-import { BreneoAiIllustration } from "@/components/ai/BreneoAiIllustration";
 import { useBreneoAi } from "@/components/ai/BreneoAiContext";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -395,10 +394,11 @@ export const AppSidebar = React.memo(function AppSidebar({
               onClick={toggleAi}
               aria-label="Breneo AI"
               icon={
-                <BreneoAiIllustration
-                  animated={false}
-                  floating={false}
-                  className="h-7 w-7 rounded-full bg-transparent object-contain dark:bg-transparent"
+                <img
+                  src="/lovable-uploads/breneo-ai-header-neutral.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-7 w-7 object-contain"
                 />
               }
               className="!h-10 !w-10 !p-0 shrink-0"

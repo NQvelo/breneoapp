@@ -27,6 +27,7 @@ import type {
 import type { VoiceCallState } from "@/hooks/useBreneoAiChat";
 import { VoiceBeam } from "voice-glow";
 import {
+  BRENEO_AI_GLASS_ANIMATION_SRC,
   BRENEO_AI_ROTATE_ANIMATION_SRC,
   BreneoAiIllustration,
 } from "./BreneoAiIllustration";
@@ -576,7 +577,7 @@ export const BreneoAiPanelContent: React.FC<BreneoAiPanelContentProps> = ({
                 <BreneoAiIllustration
                   animated
                   floating
-                  animationSrc={BRENEO_AI_ROTATE_ANIMATION_SRC}
+                  animationSrc={BRENEO_AI_GLASS_ANIMATION_SRC}
                   className="h-24 w-24"
                   label="Breneo AI"
                 />

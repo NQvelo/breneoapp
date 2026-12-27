@@ -255,6 +255,7 @@ export const AppRoutes = () => {
         <Route path="/auth/signup" element={<SignupPage />} />
         <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
         <Route path="/email-verification" element={<EmailVerification />} />
+        <Route path="/auth/email-verification" element={<EmailVerification />} />
         <Route path="/email-confirmed" element={<EmailConfirmed />} />
         <Route path="/auth" element={<Navigate to="/auth/login" replace />} />
 

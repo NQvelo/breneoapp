@@ -6,7 +6,10 @@ import { useTheme } from "next-themes";
 import { ArrowRight, ArrowUp, Mic } from "@/components/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { BreneoAiIllustration } from "@/components/ai/BreneoAiIllustration";
+import {
+  BRENEO_AI_GLASS_ANIMATION_SRC,
+  BreneoAiIllustration,
+} from "@/components/ai/BreneoAiIllustration";
 import { useBreneoAi } from "@/components/ai/BreneoAiContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import {
@@ -186,6 +189,7 @@ const BreneoAiChatSection: React.FC = () => {
       <BreneoAiIllustration
         animated
         floating={false}
+        animationSrc={BRENEO_AI_GLASS_ANIMATION_SRC}
         className="h-9 w-9 shrink-0"
         label="Breneo AI"
       />

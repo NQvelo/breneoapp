@@ -10,6 +10,8 @@ import { Country, countries } from "@/data/countries";
 import { toast } from "sonner";
 import { AuthCoverImage } from "@/components/auth/AuthCoverImage";
 import { AuthPageHeader } from "@/components/auth/AuthPageHeader";
+import { RegistrationEmailInput } from "@/components/auth/RegistrationEmailInput";
+import { isDuplicateEmailError } from "@/api/auth/registration";
 import { AuthLegalNotice } from "@/components/auth/AuthLegalNotice";
 import apiClient from "@/api/auth/apiClient";
 import { API_ENDPOINTS } from "@/api/auth/endpoints";
@@ -173,6 +175,7 @@ const EmployerRegistrationPage = () => {
 
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState("");
+  const [duplicateEmail, setDuplicateEmail] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
@@ -333,6 +336,10 @@ const EmployerRegistrationPage = () => {
       setStep(2);
     } catch (err: unknown) {
       const ax = err as { response?: { data?: unknown; status?: number } };
+      if (isDuplicateEmailError(ax.response?.data)) {
+        setDuplicateEmail(true);
+        return;
+      }
       toast.error(
         formatApiErrors(ax.response?.data, { status: ax.response?.status }),
       );
@@ -851,14 +858,14 @@ const EmployerRegistrationPage = () => {
                     <Label htmlFor="emp-email">
                       {t.employerRegistration.workEmail}
                     </Label>
-                    <Input
+                    <RegistrationEmailInput
                       id="emp-email"
-                      type="email"
-                      autoComplete="email"
-                      className="mt-1 h-[3.2rem]"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
+                      duplicate={duplicateEmail}
+                      onChange={(value) => {
+                        setEmail(value);
+                        setDuplicateEmail(false);
+                      }}
                       disabled={isLoading}
                       placeholder="you@yourcompany.com"
                     />
@@ -898,7 +905,7 @@ const EmployerRegistrationPage = () => {
                   <Button
                     type="submit"
                     className="!mt-8 h-14 w-full bg-[#00BFFF] text-white hover:bg-[#00BFFF]/90"
-                    disabled={isLoading}
+                    disabled={isLoading || duplicateEmail}
                   >
                     {isLoading
                       ? t.employerRegistration.sendingCode

@@ -23,7 +23,7 @@ export function AuthPageHeader() {
           </div>
         ) : (
           <BreneoLogo
-            className={`h-7 transition-opacity duration-300 ${
+            className={`h-6 md:h-5 transition-opacity duration-300 ${
               logoLoaded ? "opacity-100" : "opacity-0 absolute"
             }`}
             onLoad={() => setLogoLoaded(true)}

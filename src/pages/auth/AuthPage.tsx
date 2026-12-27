@@ -12,6 +12,8 @@ import { API_ENDPOINTS } from "@/api/auth/endpoints";
 import axios from "axios";
 import { AuthCoverImage } from "@/components/auth/AuthCoverImage";
 import { AuthPageHeader } from "@/components/auth/AuthPageHeader";
+import { RegistrationEmailInput } from "@/components/auth/RegistrationEmailInput";
+import { isDuplicateEmailError } from "@/api/auth/registration";
 import { AuthLegalNotice } from "@/components/auth/AuthLegalNotice";
 import { useTranslation } from "@/contexts/LanguageContext";
 import {
@@ -32,6 +34,7 @@ const AuthPage: React.FC = () => {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [duplicateEmail, setDuplicateEmail] = useState(false);
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -78,10 +81,14 @@ const AuthPage: React.FC = () => {
     } catch (err: unknown) {
       let errorMessage = t.auth.registrationFailed;
       if (axios.isAxiosError(err) && err.response) {
+        if (isDuplicateEmailError(err.response.data)) {
+          setDuplicateEmail(true);
+          return;
+        }
         errorMessage =
-          err.response.data.detail ||
-          err.response.data.message ||
-          err.response.data.error ||
+          err.response.data?.detail ||
+          err.response.data?.message ||
+          err.response.data?.error ||
           errorMessage;
       }
       toast.error(errorMessage);
@@ -133,14 +140,15 @@ const AuthPage: React.FC = () => {
 
                 <div>
                   <Label htmlFor="email">{t.auth.emailAddress}</Label>
-                  <Input
-                    id="email"
-                    type="email"
+                  <RegistrationEmailInput
                     placeholder="you@example.com"
-                    className="mt-1 h-[3.2rem]"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
+                    duplicate={duplicateEmail}
+                    onChange={(value) => {
+                      setEmail(value);
+                      setDuplicateEmail(false);
+                    }}
+                    disabled={isLoading}
                   />
                 </div>
 
@@ -196,7 +204,7 @@ const AuthPage: React.FC = () => {
                 <Button
                   type="submit"
                   className="!mt-8 w-full h-14"
-                  disabled={isLoading}
+                  disabled={isLoading || duplicateEmail}
                 >
                   {isLoading ? t.auth.signingUp : t.auth.signup}
                 </Button>

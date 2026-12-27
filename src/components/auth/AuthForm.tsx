@@ -440,11 +440,11 @@ export function AuthForm({
                         </div>
                       </div>
 
-                      <div className="flex space-x-3">
+                      <div className="flex w-full gap-3">
                         <Button
                           type="button"
                           variant="outline"
-                          className="flex-1 h-12"
+                          className="h-12 flex-1 px-6"
                           onClick={() => setIsSignUp(false)}
                           disabled={loading}
                         >
@@ -582,11 +582,11 @@ export function AuthForm({
                         </div>
                       </div>
 
-                      <div className="flex space-x-3">
+                      <div className="flex w-full min-w-0 items-stretch gap-3">
                         <Button
                           type="button"
                           variant="outline"
-                          className="flex-1 h-12"
+                          className="h-12 min-w-0 flex-1 px-4 sm:px-6"
                           onClick={() => setAcademyStep("name")}
                           disabled={loading}
                         >
@@ -594,7 +594,7 @@ export function AuthForm({
                         </Button>
                         <Button
                           type="submit"
-                          className="flex-1 h-12"
+                          className="h-12 min-w-0 flex-1 whitespace-normal px-4 sm:px-6"
                           disabled={loading}
                         >
                           {loading

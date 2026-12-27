@@ -6,6 +6,8 @@ export const BRENEO_AI_ANIMATION_SRC =
   "/lovable-uploads/breneo-ai-chat-animation.json";
 export const BRENEO_AI_ROTATE_ANIMATION_SRC =
   "/lovable-uploads/breneo-ai-rotate.json";
+export const BRENEO_AI_GLASS_ANIMATION_SRC =
+  "/lovable-uploads/breneo-ai-glass.json";
 export const BRENEO_AI_IMAGE_SRC = "/lovable-uploads/breneo-ai-chat.png";
 
 export interface BreneoAiIllustrationProps {

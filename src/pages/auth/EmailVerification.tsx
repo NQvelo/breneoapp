@@ -1,17 +1,16 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import apiClient from "@/api/auth/apiClient";
 import { API_ENDPOINTS } from "@/api/auth/endpoints";
+import { isDuplicateEmailError } from "@/api/auth/registration";
 import axios from "axios";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { ImageIcon } from "@/components/icons";
 import { AuthCoverImage } from "@/components/auth/AuthCoverImage";
-import { BreneoLogo } from "@/components/common/BreneoLogo";
+import { AuthPageHeader } from "@/components/auth/AuthPageHeader";
+import { useTranslation } from "@/contexts/LanguageContext";
 
 const EmailVerification: React.FC = () => {
   const navigate = useNavigate();
@@ -21,9 +20,7 @@ const EmailVerification: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  // Image loading states
-  const [logoLoaded, setLogoLoaded] = useState(false);
-  const [imageError, setImageError] = useState(false);
+  const { emailVerification: t, resetPassword, auth } = useTranslation();
 
   // Get email from state
   const email =
@@ -33,41 +30,14 @@ const EmailVerification: React.FC = () => {
   const password = sessionStorage.getItem("tempPassword");
   const isAcademy = location.state?.isAcademy || false;
 
-  // Image preloading function
-  const preloadImage = useCallback((src: string): Promise<void> => {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error(`Failed to load image: ${src}`));
-      img.src = src;
-    });
-  }, []);
-
-  // Preload images on component mount
   useEffect(() => {
-    const preloadImages = async () => {
-      try {
-        await Promise.all([
-          preloadImage("/lovable-uploads/Breneo-logo.png"),
-          preloadImage("/lovable-uploads/Breneo-logo-dark.png"),
-        ]);
-      } catch (error) {
-        console.warn("Some images failed to preload:", error);
-        setImageError(true);
-      }
-    };
-
-    preloadImages();
-  }, [preloadImage]);
-
-  useEffect(() => {
-    document.title = "Email Verification | Breneo";
-  }, []);
+    document.title = t.pageTitle;
+  }, [t.pageTitle]);
 
   // ✅ Helper function for auto-login using AuthContext
   const loginAndNavigate = async () => {
     if (!email || !password) {
-      toast.error("Session expired. Please log in manually.");
+      toast.error(t.sessionExpired);
       navigate("/auth/login");
       return;
     }
@@ -80,7 +50,7 @@ const EmailVerification: React.FC = () => {
       // Use AuthContext login function instead of direct API call
       await login(email, password);
 
-      toast.success("Email verified and logged in!");
+      toast.success(t.loggedIn);
       sessionStorage.removeItem("tempEmail");
       sessionStorage.removeItem("tempPassword");
 
@@ -99,9 +69,7 @@ const EmailVerification: React.FC = () => {
         });
       }
 
-      toast.error(
-        "Verification successful, but auto-login failed. Please log in manually.",
-      );
+      toast.error(t.loginFailed);
       navigate("/auth/login");
     }
   };
@@ -142,23 +110,23 @@ const EmailVerification: React.FC = () => {
       // Focus the last input
       inputRefs.current[5]?.focus();
       
-      toast.success("Code pasted successfully");
+      toast.success(t.codePasted);
     } else {
-      toast.error("Please paste a valid 6-digit code");
+      toast.error(t.invalidPaste);
     }
   };
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) {
-      toast.error("Email missing. Please register again.");
+      toast.error(t.emailMissing);
       navigate("/ka/start");
       return;
     }
 
     const codeString = code.join("");
     if (codeString.length !== 6) {
-      toast.error("Please enter a 6-digit code.");
+      toast.error(resetPassword.enterCode);
       return;
     }
 
@@ -178,7 +146,7 @@ const EmailVerification: React.FC = () => {
       // ✅ If verification succeeds
       if (isAcademy) {
         // For academy, just redirect to login page
-        toast.success("Email verified successfully!");
+        toast.success(t.success);
         sessionStorage.removeItem("tempAcademyEmail");
         navigate("/auth/login");
       } else {
@@ -186,165 +154,86 @@ const EmailVerification: React.FC = () => {
         if (password) {
           await loginAndNavigate();
         } else {
-          toast.success("Email verified successfully!");
+          toast.success(t.success);
           sessionStorage.removeItem("tempEmail");
           navigate("/auth/login");
         }
       }
     } catch (err: unknown) {
-      // Step 2: If verification fails, check *why*
-      let errorMessage = "Verification failed. Please try again.";
-      let isKnownBackendBug = false;
-
-      if (axios.isAxiosError(err) && err.response) {
-        const errorData = err.response.data;
-        // Find the error detail string from various possible fields
-        const detail =
-          errorData.detail ||
-          errorData.message ||
-          errorData.error ||
-          (Array.isArray(errorData.email) && errorData.email[0]) || // Check for field-specific errors
-          "";
-
-        errorMessage = typeof detail === "string" ? detail : errorMessage;
-
-        // ✅ WORKAROUND: Check for the specific backend bug
-        if (
-          err.response.status === 400 &&
-          errorMessage
-            .toLowerCase()
-            .includes("user with this email already exists")
-        ) {
-          isKnownBackendBug = true;
-        }
+      const data = axios.isAxiosError(err) ? err.response?.data : undefined;
+      // Another signup may have completed while the verification code was pending.
+      if (isDuplicateEmailError(data)) {
+        sessionStorage.removeItem(isAcademy ? "tempAcademyEmail" : "tempEmail");
+        if (!isAcademy) sessionStorage.removeItem("tempPassword");
+        toast.error(auth.emailExists);
+        navigate("/auth/login", { replace: true });
+        return;
       }
-
-      // ✅ If it's the known bug, ignore it and try to log in anyway (only for regular users)
-      if (isKnownBackendBug && !isAcademy && password) {
-        toast.info("Verification processed, attempting login...");
-        await loginAndNavigate();
-      } else {
-        // Otherwise, it's a real error (e.g., wrong code, or 404)
-        toast.error(errorMessage);
-      }
+      const detail = data?.detail || data?.message || data?.error || data?.email?.[0];
+      toast.error(typeof detail === "string" && detail ? detail : t.failed);
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Mobile Header */}
-      <div className="lg:hidden flex items-center justify-between px-4 py-3 bg-transparent border-b border-gray-200 dark:border-border">
-        <div className="flex items-center">
-          {!logoLoaded && !imageError && (
-            <div className="h-5 w-16 bg-gray-200 dark:bg-[#242424] animate-pulse rounded flex items-center justify-center">
-              <ImageIcon className="h-3 w-3 text-gray-400 dark:text-gray-600" />
-            </div>
-          )}
-          <BreneoLogo
-            className={`h-6 lg:h-5 transition-opacity duration-300 ${
-              logoLoaded ? "opacity-100" : "opacity-0"
-            }`}
-            onLoad={() => setLogoLoaded(true)}
-            onError={() => {
-              setImageError(true);
-              setLogoLoaded(true);
-            }}
-          />
-          {imageError && (
-            <div className="h-5 w-16 bg-gray-100 dark:bg-[#242424] border border-gray-300 dark:border-gray-700 rounded flex items-center justify-center">
-              <span className="text-xs text-gray-500 dark:text-gray-400">
-                Breneo
-              </span>
-            </div>
-          )}
-        </div>
-        <ThemeToggle />
-      </div>
-
-      {/* Content Section */}
+    <div className="min-h-screen flex flex-col bg-background">
       <div className="flex flex-1">
-        <div className="w-full lg:w-1/2 flex items-center justify-center p-8 bg-background">
-          <div className="w-full max-w-md">
-            <div className="mb-8 hidden lg:flex items-center justify-between">
-              <div className="flex items-center">
-                {!logoLoaded && !imageError && (
-                  <div className="h-8 w-24 bg-gray-200 dark:bg-[#242424] animate-pulse rounded flex items-center justify-center">
-                    <ImageIcon className="h-5 w-5 text-gray-400 dark:text-gray-600" />
-                  </div>
-                )}
-                <BreneoLogo
-                  className={`h-8 transition-opacity duration-300 ${
-                    logoLoaded ? "opacity-100" : "opacity-0"
-                  }`}
-                  onLoad={() => setLogoLoaded(true)}
-                  onError={() => {
-                    setImageError(true);
-                    setLogoLoaded(true);
-                  }}
-                />
-                {imageError && (
-                  <div className="h-8 w-24 bg-gray-100 dark:bg-[#242424] border border-gray-300 dark:border-gray-700 rounded flex items-center justify-center">
-                    <span className="text-sm text-gray-500 dark:text-gray-400">
-                      Breneo
-                    </span>
-                  </div>
-                )}
-              </div>
-              <ThemeToggle />
-            </div>
+        <div className="w-full lg:w-1/2 flex flex-col bg-background">
+          <AuthPageHeader />
+          <div className="flex flex-1 items-center justify-center px-8 pb-8">
+            <div className="w-full max-w-md">
+              <h1 className="text-3xl font-semibold text-foreground mb-2">
+                {t.title}
+              </h1>
+              <p className="text-muted-foreground mb-8">
+                {isAcademy ? t.academyInstructions : t.instructions}
+                {email && <span className="break-all"> ({email})</span>}
+              </p>
 
-            <h1 className="text-3xl font-semibold text-foreground mb-2">
-              Verify Your Email
-            </h1>
-            <p className="text-muted-foreground mb-8">
-              Enter the 6-digit code sent to your email{" "}
-              {isAcademy && "(academy registration)"} ({email || "your-email"})
-            </p>
-
-            <form onSubmit={handleVerify} className="space-y-6">
-              <div className="w-full sm:w-[23.5rem]">
-                <div className="flex gap-2 sm:gap-2">
-                  {code.map((digit, index) => (
-                    <Input
-                      key={index}
-                      ref={(el) => (inputRefs.current[index] = el)}
-                      type="text"
-                      inputMode="numeric"
-                      className="flex-1 sm:flex-none h-12 sm:h-14 w-0 sm:w-14 text-center text-xl sm:text-2xl font-semibold"
-                      value={digit}
-                      onChange={(e) => handleCodeChange(index, e.target.value)}
-                      onKeyDown={(e) => handleKeyDown(index, e)}
-                      onPaste={index === 0 ? handlePaste : undefined}
-                      maxLength={1}
-                      required
-                      disabled={isLoading}
-                      autoFocus={index === 0}
-                    />
-                  ))}
+              <form onSubmit={handleVerify} className="space-y-6">
+                <div className="w-full sm:w-[23.5rem]">
+                  <div className="flex gap-2 sm:gap-2">
+                    {code.map((digit, index) => (
+                      <Input
+                        key={index}
+                        ref={(el) => (inputRefs.current[index] = el)}
+                        type="text"
+                        inputMode="numeric"
+                        className="flex-1 sm:flex-none h-12 sm:h-14 w-0 sm:w-14 text-center text-xl sm:text-2xl font-semibold"
+                        value={digit}
+                        onChange={(e) => handleCodeChange(index, e.target.value)}
+                        onKeyDown={(e) => handleKeyDown(index, e)}
+                        onPaste={index === 0 ? handlePaste : undefined}
+                        maxLength={1}
+                        required
+                        disabled={isLoading}
+                        autoFocus={index === 0}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              <Button
-                type="submit"
-                className="w-full sm:w-[23.5rem] h-12 sm:h-14 bg-[#00BFFF] text-white hover:bg-[#00BFFF]/90"
-                disabled={isLoading}
-              >
-                {isLoading ? "Verifying..." : "Verify Email"}
-              </Button>
-            </form>
+                <Button
+                  type="submit"
+                  className="w-full sm:w-[23.5rem] h-12 sm:h-14 bg-[#00BFFF] text-white hover:bg-[#00BFFF]/90"
+                  disabled={isLoading}
+                >
+                  {isLoading ? resetPassword.verifying : t.verify}
+                </Button>
+              </form>
 
-            <p className="text-center text-muted-foreground mt-8">
-              Didn't receive a code?{" "}
-              <button
-                type="button"
-                className="text-primary hover:underline"
-                onClick={() => navigate("/auth/login")}
-              >
-                Back to Login
-              </button>
-            </p>
+              <p className="text-center text-muted-foreground mt-8">
+                {t.noCode}{" "}
+                <button
+                  type="button"
+                  className="text-primary hover:underline"
+                  onClick={() => navigate("/auth/login")}
+                >
+                  {t.backToLogin}
+                </button>
+              </p>
+            </div>
           </div>
         </div>
 

@@ -9,6 +9,9 @@ import { Country, countries } from "@/data/countries";
 import { toast } from "sonner";
 import { AuthCoverImage } from "@/components/auth/AuthCoverImage";
 import { AuthPageHeader } from "@/components/auth/AuthPageHeader";
+import { RegistrationEmailInput } from "@/components/auth/RegistrationEmailInput";
+import { isDuplicateEmailError } from "@/api/auth/registration";
+import { API_ENDPOINTS } from "@/api/auth/endpoints";
 import { AuthLegalNotice } from "@/components/auth/AuthLegalNotice";
 import { API_BASE_URL } from "@/api/auth/config";
 import { useTranslation } from "@/contexts/LanguageContext";
@@ -23,6 +26,7 @@ const AcademyRegistrationPage = () => {
   // States for all form fields
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [duplicateEmail, setDuplicateEmail] = useState(false);
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [description, setDescription] = useState("");
@@ -35,20 +39,43 @@ const AcademyRegistrationPage = () => {
     countries.find((c) => c.code === "GE"),
   );
 
-  const handleNextStep = () => {
+  const handleNextStep = async () => {
     // Basic validation for the first step
     if (!name || !email || !password || !phone) {
       toast.error(t.academyRegistration.fillStep1);
       return;
     }
-    setStep(2);
+    setIsLoading(true);
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}${API_ENDPOINTS.ACADEMY.CHECK_REGISTRATION_EMAIL}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        },
+      );
+      // Older API deployments only validate on the final registration request.
+      if (response.ok || response.status === 404) {
+        setStep(2);
+      } else if (isDuplicateEmailError(await response.json())) {
+        setDuplicateEmail(true);
+      } else {
+        toast.error(t.auth.emailCheckFailed);
+      }
+    } catch {
+      toast.error(t.auth.emailCheckFailed);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Handler for the final form submission
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Final validation check
-    if (step !== 2 || !description || !website) {
+    if (isLoading || duplicateEmail) return;
+    if (step === 1) return handleNextStep();
+    if (!description || !website) {
       toast.error(t.academyRegistration.fillStep2);
       return;
     }
@@ -81,6 +108,9 @@ const AcademyRegistrationPage = () => {
           navigate("/email-verification", {
             state: { email, isAcademy: true },
           });
+        } else if (isDuplicateEmailError(data)) {
+          setDuplicateEmail(true);
+          setStep(1);
         } else {
           const errorMessages = Object.values(data).flat();
           toast.error(errorMessages.join(" ") || t.academyRegistration.failed);
@@ -145,14 +175,15 @@ const AcademyRegistrationPage = () => {
 
                     <div>
                       <Label htmlFor="email">{t.auth.emailAddress}</Label>
-                      <Input
-                        id="email"
-                        type="email"
+                      <RegistrationEmailInput
                         placeholder={t.academyRegistration.emailPlaceholder}
-                        className="mt-1 h-[3.2rem]"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
+                        duplicate={duplicateEmail}
+                        onChange={(value) => {
+                          setEmail(value);
+                          setDuplicateEmail(false);
+                        }}
+                        disabled={isLoading}
                       />
                     </div>
 
@@ -247,8 +278,9 @@ const AcademyRegistrationPage = () => {
                 <div className="!mt-8">
                   {step === 1 && (
                     <Button
-                      type="button" // Use type="button" to prevent form submission
-                      onClick={handleNextStep}
+                      type="submit"
+                      loading={isLoading}
+                      disabled={duplicateEmail}
                       className="w-full h-14"
                     >
                       {t.academyRegistration.next}
@@ -256,18 +288,19 @@ const AcademyRegistrationPage = () => {
                   )}
 
                   {step === 2 && (
-                    <div className="flex items-center gap-4">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4">
                       <Button
                         type="button"
                         variant="outline"
-                        className="w-full h-14"
+                        className="h-14 min-w-0 px-2 max-[359px]:text-sm"
                         onClick={() => setStep(1)}
+                        disabled={isLoading}
                       >
                         {t.academyRegistration.back}
                       </Button>
                       <Button
-                        type="submit" // Use type="submit" for final submission
-                        className="w-full h-14"
+                        type="submit"
+                        className="h-14 min-w-0 px-2 max-[359px]:text-sm"
                         disabled={isLoading}
                       >
                         {isLoading

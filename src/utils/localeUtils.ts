@@ -51,7 +51,12 @@ export function removeLanguagePrefix(pathname: string): string {
  */
 export function addLanguagePrefix(path: string, language: Language): string {
   // Don't add prefix to auth routes
-  if (path.startsWith("/auth/") || path === "/auth") {
+  if (
+    path.startsWith("/auth/") ||
+    path === "/auth" ||
+    path === "/email-verification" ||
+    path === "/email-confirmed"
+  ) {
     return path;
   }
   
