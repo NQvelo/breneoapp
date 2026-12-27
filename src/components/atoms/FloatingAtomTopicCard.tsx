@@ -42,7 +42,7 @@ export function FloatingAtomTopicCard({
   const content = (
     <div
       className={cn(
-        "pointer-events-none fixed inset-x-0 bottom-0 z-30 flex transform-gpu justify-center bg-gradient-to-t from-background from-40% via-background/85 to-transparent px-4 pt-14 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:left-[17rem] md:pb-6 lg:sticky lg:inset-auto lg:bottom-0 lg:left-auto lg:mt-auto lg:w-full lg:transform-none lg:px-0 lg:pt-14 lg:pb-6",
+        "pointer-events-none fixed inset-x-0 bottom-0 z-30 flex transform-gpu justify-center bg-gradient-to-t from-background/70 from-15% via-background/35 to-transparent px-4 pt-8 pb-[calc(5.125rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:left-[17rem] md:pb-5 lg:sticky lg:inset-auto lg:bottom-0 lg:left-auto lg:mt-auto lg:w-full lg:transform-none lg:px-0 lg:pt-8 lg:pb-5",
         className,
       )}
     >
@@ -51,8 +51,8 @@ export function FloatingAtomTopicCard({
         aria-label={regionLabel ?? atom.title}
         className={cn(
           "pointer-events-auto w-full max-w-[340px] rounded-3xl border border-border/80 bg-card lg:bg-card/95 lg:backdrop-blur-md",
-          "shadow-[0_14px_38px_-10px_rgba(15,23,42,0.16),0_4px_14px_rgba(0,0,0,0.06)]",
-          "dark:border-white/10 dark:bg-card dark:lg:bg-card/95 dark:shadow-[0_18px_46px_-10px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)]",
+          "shadow-[0_6px_18px_-8px_rgba(15,23,42,0.10),0_2px_6px_rgba(0,0,0,0.04)]",
+          "dark:border-white/10 dark:bg-card dark:lg:bg-card/95 dark:shadow-[0_8px_22px_-8px_rgba(0,0,0,0.40),0_0_0_1px_rgba(255,255,255,0.05)]",
         )}
       >
         <CardContent className="p-4 sm:p-5">

@@ -36,35 +36,40 @@ export function AtomsPathMap({
   className,
 }: AtomsPathMapProps) {
   const availableNodeRef = useRef<HTMLButtonElement>(null);
-  const didAutoScrollRef = useRef(false);
+  const lastCenteredAtomIdRef = useRef<number | null>(null);
+  const availableAtomId =
+    atoms.find((atom) => atom.status === "available")?.id ?? null;
 
   useEffect(() => {
-    const scrollAvailableNodeIntoView = () => {
-      if (
-        didAutoScrollRef.current ||
-        !window.matchMedia("(max-width: 1023px)").matches
-      ) {
-        return;
-      }
+    const scrollAvailableNodeToCenter = () => {
+      if (availableAtomId === null) return;
+      if (lastCenteredAtomIdRef.current === availableAtomId) return;
 
       const node = availableNodeRef.current;
       if (!node) return;
 
       const scrollParent = findScrollParent(node);
       if (scrollParent) {
-        scrollParent.scrollTop +=
-          node.getBoundingClientRect().top -
-          scrollParent.getBoundingClientRect().top;
+        const parentRect = scrollParent.getBoundingClientRect();
+        const nodeRect = node.getBoundingClientRect();
+        const offset =
+          nodeRect.top -
+          parentRect.top -
+          (scrollParent.clientHeight / 2 - nodeRect.height / 2);
+        scrollParent.scrollTop += offset;
       } else {
-        node.scrollIntoView({ block: "start" });
+        node.scrollIntoView({ block: "center", behavior: "auto" });
       }
-      didAutoScrollRef.current = true;
+      lastCenteredAtomIdRef.current = availableAtomId;
     };
 
-    scrollAvailableNodeIntoView();
-    window.addEventListener("resize", scrollAvailableNodeIntoView);
-    return () => window.removeEventListener("resize", scrollAvailableNodeIntoView);
-  }, [atoms]);
+    const frameId = window.requestAnimationFrame(scrollAvailableNodeToCenter);
+    window.addEventListener("resize", scrollAvailableNodeToCenter);
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      window.removeEventListener("resize", scrollAvailableNodeToCenter);
+    };
+  }, [atoms, availableAtomId]);
 
   return (
     <div className={cn("relative mx-auto w-full max-w-xl py-4", className)}>
@@ -75,7 +80,7 @@ export function AtomsPathMap({
           return (
             <div
               key={`${atom.id}-${atom.sequence_order}`}
-              className="flex min-h-[160px] items-center"
+              className="flex min-h-[200px] items-center"
             >
               <div
                 className={cn(

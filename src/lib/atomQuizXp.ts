@@ -51,7 +51,7 @@ export function recordAtomQuizXp(
   const current = readAtomQuizXpMap(userId);
   const atomKey = String(atomId);
   const previous = current[atomKey] ?? 0;
-  current[atomKey] = Math.max(previous, safeXp);
+  current[atomKey] = previous + safeXp;
 
   try {
     localStorage.setItem(key, JSON.stringify(current));

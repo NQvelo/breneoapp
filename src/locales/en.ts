@@ -912,6 +912,11 @@ export const en = {
     exerciseCount: "Exercises",
     userProgress: "Your progress",
     closeLesson: "Close lesson",
+    closeConfirmTitle: "Close this lesson?",
+    closeConfirmDescription:
+      "Are you sure you want to leave? Your progress in this lesson won't be saved.",
+    closeConfirmStay: "Keep learning",
+    closeConfirmLeave: "Close",
     checkAnswer: "Check",
     savingAnswer: "Submitting…",
     userFeedback: "User Feedback",

@@ -918,6 +918,11 @@ export const ka = {
     exerciseCount: "სავარჯიშო",
     userProgress: "შენი პროგრესი",
     closeLesson: "გაკვეთილის დახურვა",
+    closeConfirmTitle: "დახურო გაკვეთილი?",
+    closeConfirmDescription:
+      "დარწმუნებული ხარ, რომ გინდა გასვლა? ამ გაკვეთილის პროგრესი არ შეინახება.",
+    closeConfirmStay: "გაგრძელება",
+    closeConfirmLeave: "დახურვა",
     checkAnswer: "შემოწმება",
     savingAnswer: "იგზავნება…",
     userFeedback: "მომხმარებლის გამოხმაურება",

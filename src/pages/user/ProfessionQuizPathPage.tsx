@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Lottie } from "lottie-react";
 import { AlertCircle, ChevronLeft, ChevronRight, Clock } from "@/components/icons";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { BreneoLogo } from "@/components/common/BreneoLogo";
@@ -28,6 +27,23 @@ import { useAuth } from "@/contexts/AuthContext";
 import { recordAtomQuizXp } from "@/lib/atomQuizXp";
 import { Button } from "@/components/ui/button";
 import { GlassCloseButton } from "@/components/ui/glass-close-button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { useMobile } from "@/hooks/use-mobile";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/contexts/LanguageContext";
@@ -35,6 +51,7 @@ import { cn } from "@/lib/utils";
 
 export default function ProfessionQuizPathPage() {
   const { user } = useAuth();
+  const isMobile = useMobile();
   const { professionId: professionIdParam, atomId: atomIdParam } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -48,6 +65,7 @@ export default function ProfessionQuizPathPage() {
   const [activeStep, setActiveStep] = useState(0);
   const [quizResult, setQuizResult] = useState<AtomSubmitResult | null>(null);
   const [quizTimer, setQuizTimer] = useState<QuizTimerState | null>(null);
+  const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
 
   const {
     data: professions = [],
@@ -103,6 +121,7 @@ export default function ProfessionQuizPathPage() {
     setActiveStep(0);
     setQuizResult(null);
     setQuizTimer(null);
+    setIsCloseConfirmOpen(false);
   }, [activeAtom?.id]);
 
   const contentSteps = useMemo(() => {
@@ -151,6 +170,7 @@ export default function ProfessionQuizPathPage() {
   };
 
   const handleCloseLesson = () => {
+    setIsCloseConfirmOpen(false);
     navigate(profession ? `/courses/quizzes/${profession.id}` : "/courses", {
       replace: true,
     });
@@ -227,7 +247,7 @@ export default function ProfessionQuizPathPage() {
     isAtomError;
 
   const lessonView = atomIdParam ? (
-    <div className="fixed inset-0 z-[45] flex h-[100dvh] w-full flex-col bg-[#eef3ff] text-slate-900 animate-in fade-in duration-300 dark:bg-[#12141a] dark:text-white">
+    <div className="fixed inset-0 z-[45] flex h-[100dvh] w-full flex-col bg-[#eef3ff] text-slate-900 dark:bg-[#12141a] dark:text-white">
       <header className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-4 md:grid-cols-3 md:gap-4 md:px-8 md:py-6">
         <div className="flex items-center justify-start">
           <img
@@ -315,7 +335,7 @@ export default function ProfessionQuizPathPage() {
 
         <div className="flex items-center justify-end">
           <GlassCloseButton
-            onClick={handleCloseLesson}
+            onClick={() => setIsCloseConfirmOpen(true)}
             aria-label={t.atoms.closeLesson}
             title={t.atoms.closeLesson}
           />
@@ -452,12 +472,77 @@ export default function ProfessionQuizPathPage() {
     </div>
   ) : null;
 
+  const closeConfirmModal = isMobile ? (
+    <Drawer open={isCloseConfirmOpen} onOpenChange={setIsCloseConfirmOpen}>
+      <DrawerContent className="z-[100] border-none bg-white dark:bg-background">
+        <DrawerHeader className="items-start pb-0">
+          <div className="space-y-3">
+            <DrawerTitle>{t.atoms.closeConfirmTitle}</DrawerTitle>
+            <DrawerDescription>
+              {t.atoms.closeConfirmDescription}
+            </DrawerDescription>
+          </div>
+        </DrawerHeader>
+        <DrawerFooter className="flex-col gap-2 pt-10">
+          <Button
+            type="button"
+            className="w-full bg-red-500 text-white hover:bg-red-600 dark:bg-red-600 dark:text-white dark:hover:bg-red-700"
+            onClick={handleCloseLesson}
+          >
+            {t.atoms.closeConfirmLeave}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="w-full bg-transparent text-foreground hover:bg-transparent"
+            onClick={() => setIsCloseConfirmOpen(false)}
+          >
+            {t.atoms.closeConfirmStay}
+          </Button>
+        </DrawerFooter>
+      </DrawerContent>
+    </Drawer>
+  ) : (
+    <Dialog open={isCloseConfirmOpen} onOpenChange={setIsCloseConfirmOpen}>
+      <DialogContent className="z-[100] max-w-sm gap-0 !duration-0 data-[state=open]:animate-none data-[state=closed]:animate-none">
+        <DialogHeader className="space-y-3">
+          <DialogTitle>{t.atoms.closeConfirmTitle}</DialogTitle>
+          <DialogDescription>
+            {t.atoms.closeConfirmDescription}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="flex flex-row gap-2 pt-10 sm:space-x-0">
+          <Button
+            type="button"
+            variant="ghost"
+            className="flex-1"
+            onClick={() => setIsCloseConfirmOpen(false)}
+          >
+            {t.atoms.closeConfirmStay}
+          </Button>
+          <Button
+            type="button"
+            className="flex-1 bg-red-500 text-white hover:bg-red-600 dark:bg-red-600 dark:text-white dark:hover:bg-red-700"
+            onClick={handleCloseLesson}
+          >
+            {t.atoms.closeConfirmLeave}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
   return (
     <DashboardLayout showMobileNav={!atomIdParam}>
       {lessonView && typeof document !== "undefined"
         ? createPortal(lessonView, document.body)
         : null}
+      {closeConfirmModal}
       <main className="relative isolate min-h-[calc(100dvh-6rem)] overflow-x-clip">
+        <div
+          aria-hidden="true"
+          className="atom-mobile-ambient-gradient pointer-events-none fixed inset-0 z-0 lg:hidden"
+        />
         <div
           className={
             showFloatingTopicCard
@@ -519,16 +604,6 @@ export default function ProfessionQuizPathPage() {
               <section className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(300px,0.9fr)_minmax(0,1.1fr)] lg:items-stretch lg:gap-12">
                 <aside className="relative z-20 rounded-3xl border border-border bg-card/60 p-6 sm:p-8 lg:sticky lg:top-6 lg:self-start">
                   <div className="mb-4 flex flex-col items-start gap-4 md:mb-5 md:gap-3">
-                    <div className="breneo-ai-chat-float h-20 w-20 shrink-0">
-                      <Lottie
-                        src="/lovable-uploads/breneo-ai-chat-animation.json"
-                        loop
-                        autoplay
-                        aria-hidden="true"
-                        className="h-full w-full"
-                      />
-                    </div>
-
                     <div className="min-w-0 w-full">
                       <h1 className="text-2xl font-bold leading-tight text-foreground sm:text-3xl">
                         {profession.title}

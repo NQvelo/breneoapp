@@ -280,11 +280,112 @@
   .atom-action-footer-inner {
     padding-bottom: max(0.5rem, calc(env(safe-area-inset-bottom, 0px) - 0.75rem));
   }
+
+  .atom-action-footer-inner button {
+    height: 2.625rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+  }
+
+  .atom-action-footer-inner button.w-12 {
+    width: 2.625rem;
+  }
 }
 
 @media (max-width: 767px) {
   .pwa-standalone .atom-action-footer-inner {
     padding-bottom: max(0.5rem, calc(env(safe-area-inset-bottom, 0px) - 0.75rem));
+  }
+
+  .pwa-standalone .atom-action-footer-inner button {
+    height: 2.625rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+  }
+
+  .pwa-standalone .atom-action-footer-inner button.w-12 {
+    width: 2.625rem;
+  }
+}
+
+@keyframes atom-ambient-gradient-shift {
+  0%,
+  100% {
+    background-position: 50% 100%;
+    opacity: 0.9;
+  }
+  50% {
+    background-position: 50% 25%;
+    opacity: 1;
+  }
+}
+
+.atom-mobile-ambient-gradient {
+  background-image: linear-gradient(
+    to top,
+    rgba(1, 191, 255, 0.22) 0%,
+    rgba(186, 230, 253, 0.24) 38%,
+    rgba(238, 243, 255, 0.14) 70%,
+    transparent 100%
+  );
+  background-size: 100% 180%;
+  animation: atom-ambient-gradient-shift 12s ease-in-out infinite;
+}
+
+.dark .atom-mobile-ambient-gradient {
+  background-image: linear-gradient(
+    to top,
+    rgba(1, 191, 255, 0.2) 0%,
+    rgba(14, 165, 233, 0.12) 35%,
+    rgba(15, 23, 42, 0.08) 70%,
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atom-mobile-ambient-gradient {
+    animation: none;
+    background-position: 50% 100%;
+  }
+}
+
+@keyframes atom-current-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes atom-current-ripple {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+.atom-current-float {
+  animation: atom-current-float 2.8s ease-in-out infinite;
+}
+
+.atom-current-ripple {
+  animation: atom-current-ripple 2.1s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atom-current-float,
+  .atom-current-ripple {
+    animation: none;
   }
 }
 
