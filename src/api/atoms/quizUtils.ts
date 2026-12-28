@@ -7,9 +7,6 @@ import type {
   AtomSingleQuiz,
 } from "./types";
 
-/** Each question gets its own timer, both in the lesson view and the story deck. */
-export const QUESTION_DURATION_SECONDS = 30;
-
 export type AtomQuizSubmitBody =
   | { selected_option_indexes: AtomQuizOptionIndex[] }
   | { selected_option_index: AtomQuizOptionIndex };
@@ -107,6 +104,22 @@ export function normalizeQuizQuestions(
   if (options.length === 0) return [];
 
   return [normalizeSingleQuestion(quiz)];
+}
+
+/** Keep the API's question indexes stable, including when it already
+ * includes lesson questions in the main quiz. */
+export function collectAtomQuiz(quiz: AtomQuiz, lessons: AtomLesson[]): AtomQuiz {
+  const questions = normalizeQuizQuestions(quiz);
+  const key = (q: AtomQuizQuestion) => JSON.stringify([q.question, q.options]);
+  const seen = new Set(questions.map(key));
+  const originalCount = questions.length;
+  for (const lesson of lessons) {
+    const extra = normalizeQuizQuestions(lesson.quiz).filter((q) => !seen.has(key(q)));
+    questions.push(...extra);
+    extra.forEach((q) => seen.add(key(q)));
+  }
+  if (questions.length === originalCount) return quiz;
+  return questions.length === 1 ? questions[0] : { questions };
 }
 
 export function buildSubmitQuizBody(

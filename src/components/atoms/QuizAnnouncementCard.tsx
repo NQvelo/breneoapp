@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useIsPresent, useReducedMotion } from "framer-motion";
 import { Lottie, type LottieHandle } from "lottie-react";
 import {
-  QUESTION_DURATION_SECONDS,
   normalizeQuizQuestions,
   type AtomQuiz,
 } from "@/api/atoms";
-import { Clock, Volume2 } from "@/components/icons";
+import { Volume2 } from "@/components/icons";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { cn } from "@/lib/utils";
 
@@ -45,19 +44,8 @@ export function QuizAnnouncementCard({
   }, [animationReady, isPresent, language]);
 
   const count = normalizeQuizQuestions(quiz).length;
-  const totalSeconds = count * QUESTION_DURATION_SECONDS;
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  const duration = [
-    minutes && t.quizMinutes.replace("{count}", String(minutes)),
-    seconds && t.quizSeconds.replace("{count}", String(seconds)),
-  ]
-    .filter(Boolean)
-    .join(" ");
-
   const instruction = (count === 1 ? t.quizIntroSingle : t.quizIntroMultiple)
-    .replace("{count}", String(count))
-    .replace("{duration}", duration);
+    .replace("{count}", String(count));
 
   return (
     <div
@@ -90,17 +78,15 @@ export function QuizAnnouncementCard({
         aria-hidden="true"
         className={cn(
           "shrink-0",
-          compact
-            ? "size-28 md:size-36"
-            : "size-[clamp(7rem,45dvh_-_7rem,16rem)] drop-shadow-[0_0_30px_rgba(0,233,255,0.6)]",
+          compact ? "size-28 md:size-36" : "size-[clamp(7rem,45dvh_-_7rem,16rem)]",
         )}
       />
       <h2
         className={cn(
           "text-balance font-bold tracking-tight leading-tight",
           compact
-            ? "text-lg"
-            : "text-[22px] min-[375px]:text-[26px] sm:text-[32px]",
+            ? "text-base"
+            : "text-lg min-[375px]:text-xl sm:text-2xl",
         )}
       >
         {t.quizEncouragement}
@@ -113,12 +99,6 @@ export function QuizAnnouncementCard({
       >
         {count ? instruction : t.quizAnnouncement}
       </p>
-      {count > 1 && (
-        <p className="flex items-center gap-1.5 text-sm text-cyan-100">
-          <Clock aria-hidden="true" className="h-4 w-4" />
-          {t.quizPace.replace("{seconds}", String(QUESTION_DURATION_SECONDS))}
-        </p>
-      )}
       {needsManualPlay && (
         <button
           type="button"

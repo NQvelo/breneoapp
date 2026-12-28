@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSubmitQuizBody,
+  collectAtomQuiz,
   isMultiQuestionQuiz,
   normalizeAtomLessons,
   normalizeAtomQuiz,
@@ -8,6 +9,32 @@ import {
 } from "./quizUtils";
 
 describe("quizUtils", () => {
+  it("keeps atom indexes and adds missing lesson questions in order only once", () => {
+    const first = { question: "First?", options: ["A", "B", "C"] };
+    const second = { ...first, question: "Second?" };
+    const third = { ...first, question: "Third?" };
+    const lessons = normalizeAtomLessons([
+      { quiz: { questions: [first, second] } },
+      { quiz: third },
+    ]);
+    const quiz = collectAtomQuiz(first, lessons);
+    expect(normalizeQuizQuestions(quiz)).toEqual([first, second, third]);
+    expect(collectAtomQuiz(quiz, lessons)).toBe(quiz);
+    expect(buildSubmitQuizBody(quiz, [0, 2, 1])).toEqual({
+      selected_option_indexes: [0, 2, 1],
+    });
+  });
+
+  it("handles lesson-only questions and preserves the legacy submission format", () => {
+    const question = { question: "Only?", options: ["A", "B", "C"] };
+    const quiz = collectAtomQuiz(
+      normalizeAtomQuiz(null),
+      normalizeAtomLessons([{ quiz: question }]),
+    );
+    expect(normalizeQuizQuestions(quiz)).toEqual([question]);
+    expect(buildSubmitQuizBody(quiz, [2])).toEqual({ selected_option_index: 2 });
+  });
+
   it("normalizes multi-question quiz payloads without dropping questions", () => {
     const raw = {
       questions: [

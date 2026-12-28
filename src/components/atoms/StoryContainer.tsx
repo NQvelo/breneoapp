@@ -73,7 +73,8 @@ export function StoryContainer({
   const coverIndex = 0;
   const contentStartIndex = 1;
   const announcementIndex = contentStartIndex + sortedCards.length;
-  const quizIndex = announcementIndex + 1;
+  const totalLessonSteps = announcementIndex + 1;
+  const quizIndex = totalLessonSteps;
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [quizAnswered, setQuizAnswered] = useState(false);
@@ -161,7 +162,7 @@ export function StoryContainer({
 
     items.push({
       key: "announcement",
-      className: "atom-quiz-intro [--intro-center:25%] [--intro-height:64%]",
+      className: "atom-quiz-intro",
       content: (
         <div data-no-tap-nav className="max-h-[68dvh] space-y-5 overflow-y-auto">
           <QuizAnnouncementCard quiz={quiz} compact />
@@ -191,7 +192,6 @@ export function StoryContainer({
             onAnswered={handleQuizAnswered}
             onRetry={handleQuizRetry}
             onContinue={onClose}
-            onTimeUp={onClose}
           />
         </div>
       ),
@@ -252,16 +252,20 @@ export function StoryContainer({
           <p className="min-w-0 truncate text-lg font-semibold text-foreground md:text-xl">
             {lessonTitle}
           </p>
-          <span className="shrink-0 text-xs font-semibold text-muted-foreground">
-            {t.atoms.lessonStepProgress
-              .replace("{current}", String(activeIndex + 1))
-              .replace("{total}", String(slides.length))}
-          </span>
+          {!isQuizSlide && (
+            <span className="shrink-0 text-xs font-semibold text-muted-foreground">
+              {t.atoms.lessonStepProgress
+                .replace("{current}", String(activeIndex + 1))
+                .replace("{total}", String(totalLessonSteps))}
+            </span>
+          )}
         </div>
-        <StoryProgressBar
-          totalSegments={slides.length}
-          activeIndex={activeIndex}
-        />
+        {!isQuizSlide && (
+          <StoryProgressBar
+            totalSegments={totalLessonSteps}
+            activeIndex={activeIndex}
+          />
+        )}
         {onClose ? (
           <GlassCloseButton
             onClick={onClose}

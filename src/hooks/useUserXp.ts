@@ -21,7 +21,7 @@ export interface UserXp {
 
 /**
  * XP derived from course enrollments (10 XP each) and actual atom quiz scores
- * (1 XP per correct answer shown in QuizResultModal).
+ * (1 XP per correct answer shown in QuizResultPage).
  */
 export function useUserXp(
   enabled: boolean,

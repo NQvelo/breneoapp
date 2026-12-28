@@ -203,7 +203,7 @@ export function XpGainedModal() {
       0,
       current.courseEnrollmentsCount - seen.courseEnrollmentsCount,
     );
-    // Atom quiz completions already show their own QuizResultModal with exact XP earned.
+    // Atom quiz completions already show their own QuizResultPage with exact XP earned.
     if (newCourses === 0) return;
 
     const stillOpen = openRef.current;

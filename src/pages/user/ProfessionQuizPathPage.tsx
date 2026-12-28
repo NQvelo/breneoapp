@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ChevronLeft, ChevronRight, Clock } from "@/components/icons";
+import { AlertCircle, ChevronLeft, ChevronRight } from "@/components/icons";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { BreneoLogo } from "@/components/common/BreneoLogo";
 import { AtomsPathMap } from "@/components/atoms/AtomsPathMap";
@@ -17,11 +17,8 @@ import {
 } from "@/components/atoms/atomPathState";
 import { QuizAnnouncementCard } from "@/components/atoms/QuizAnnouncementCard";
 import { PathComplete } from "@/components/atoms/PathComplete";
-import {
-  QuizCard,
-  formatQuizTimer,
-  type QuizTimerState,
-} from "@/components/atoms/QuizCard";
+import { QuizCard } from "@/components/atoms/QuizCard";
+import { QuizHearts, QuizProgress, type QuizStatusProps } from "@/components/atoms/QuizStatus";
 import { atomsApi, type AtomQuiz, type AtomQuizOptionIndex, type AtomSubmitResult, type ContentCard } from "@/api/atoms";
 import { COMPLETED_ATOMS_QUERY_KEY } from "@/hooks/useCompletedAtoms";
 import { useAuth } from "@/contexts/AuthContext";
@@ -65,7 +62,7 @@ export default function ProfessionQuizPathPage() {
     atomIdParam === undefined || (Number.isInteger(atomId) && atomId > 0);
   const [activeStep, setActiveStep] = useState(0);
   const [quizResult, setQuizResult] = useState<AtomSubmitResult | null>(null);
-  const [quizTimer, setQuizTimer] = useState<QuizTimerState | null>(null);
+  const [quizStatus, setQuizStatus] = useState<QuizStatusProps | null>(null);
   const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
 
   const {
@@ -121,7 +118,7 @@ export default function ProfessionQuizPathPage() {
   useEffect(() => {
     setActiveStep(0);
     setQuizResult(null);
-    setQuizTimer(null);
+    setQuizStatus(null);
     setIsCloseConfirmOpen(false);
   }, [activeAtom?.id]);
 
@@ -146,14 +143,15 @@ export default function ProfessionQuizPathPage() {
     return steps;
   }, [activeAtom]);
   const quizIntroStep = contentSteps.length;
-  const totalLessonSteps = quizIntroStep + 2;
+  // The introduction ends lesson progress. The quiz tracks questions separately.
+  const totalLessonSteps = quizIntroStep + 1;
   const isQuizIntro = activeStep === quizIntroStep;
-  const isQuizStep = activeStep > quizIntroStep;
+  const isQuizStep = activeStep >= totalLessonSteps;
   const activeContentStep = contentSteps[activeStep];
   const handlePreviousStep = () =>
     setActiveStep((step) => Math.max(step - 1, 0));
   const handleNextStep = () =>
-    setActiveStep((step) => Math.min(step + 1, totalLessonSteps - 1));
+    setActiveStep((step) => Math.min(step + 1, totalLessonSteps));
 
   const submitQuizMutation = useMutation({
     mutationFn: ({
@@ -259,71 +257,41 @@ export default function ProfessionQuizPathPage() {
           : "bg-[#eef3ff] text-slate-900 dark:bg-[#12141a] dark:text-white",
       )}
     >
-      <header className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-4 md:grid-cols-3 md:gap-4 md:px-8 md:py-6">
-        <div className={cn("flex items-center justify-start", showQuizIntro && "brightness-0 invert")}>
+      <header className={cn(
+        "grid w-full items-center gap-3 px-4 py-4 md:gap-4 md:px-8 md:py-6",
+        isQuizStep
+          ? "grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[1fr_minmax(0,32rem)_1fr]"
+          : "grid-cols-[auto_1fr_auto] md:grid-cols-3",
+      )}>
+        <div className={cn("flex items-center gap-4", showQuizIntro && "brightness-0 invert")}>
+          {isQuizStep && !quizResult && quizStatus && <QuizHearts hearts={quizStatus.hearts} />}
           <img
             src="/lovable-uploads/breneo-only-logo.png"
             alt="Breneo Logo"
-            className="h-7 w-7 object-contain md:hidden"
+            className={cn("h-7 w-7 object-contain md:hidden", isQuizStep && "hidden")}
           />
           <BreneoLogo className="hidden h-6 md:block" />
         </div>
 
         <div className="flex items-center justify-center">
           {profession && activeAtom ? (
-            isQuizStep && !quizResult && quizTimer ? (
-              <div
-                className="flex w-full max-w-full items-center gap-2 md:max-w-[520px] md:gap-2.5"
-                role="timer"
-                aria-live="off"
-                aria-label={`${quizTimer.timeLeft} seconds remaining`}
-              >
-                <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white dark:bg-white/15 md:h-3">
-                  <div
-                    className={cn(
-                      "h-full rounded-full transition-[width] duration-1000 ease-linear",
-                      quizTimer.timeLeft === 0
-                        ? "bg-destructive"
-                        : quizTimer.timeLeft <= 10
-                          ? "bg-amber-500"
-                          : "bg-[#01bfff]",
-                    )}
-                    style={{
-                      width: `${Math.round((quizTimer.timeLeft / quizTimer.totalSeconds) * 100)}%`,
-                    }}
-                  />
-                </div>
-                <span
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums",
-                    quizTimer.timeLeft === 0
-                      ? "border-destructive/40 bg-destructive/10 text-destructive"
-                      : quizTimer.timeLeft <= 10
-                        ? "border-amber-400/50 bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300"
-                        : "border-slate-200/80 bg-white/80 text-slate-700 dark:border-white/15 dark:bg-white/10 dark:text-white",
-                  )}
-                >
-                  <Clock className="h-3 w-3" />
-                  {formatQuizTimer(quizTimer.timeLeft)}
-                </span>
-              </div>
-            ) : (
+            isQuizStep && !quizResult && quizStatus ? (
+              <QuizProgress {...quizStatus} />
+            ) : !isQuizStep ? (
               <div
                 className="w-full max-w-full md:max-w-[600px]"
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={totalLessonSteps}
-                aria-valuenow={Math.min(activeStep + 1, totalLessonSteps)}
+                aria-valuenow={activeStep + 1}
                 aria-label={t.atoms.lessonStepProgress
                   .replace("{current}", String(activeStep + 1))
                   .replace("{total}", String(totalLessonSteps))}
               >
                 <div className="flex items-center justify-center gap-1.5 md:gap-2">
                   {Array.from({ length: totalLessonSteps }).map((_, index) => {
-                    const isCompleted =
-                      index < activeStep ||
-                      (index === totalLessonSteps - 1 && !!quizResult?.passed);
-                    const isActive = !isCompleted && index === activeStep;
+                    const isCompleted = index < activeStep;
+                    const isActive = index === activeStep;
                     return (
                       <div
                         key={index}
@@ -333,14 +301,14 @@ export default function ProfessionQuizPathPage() {
                             ? "bg-green-500 dark:bg-green-600"
                             : isActive
                               ? "bg-[#01bfff]"
-                              : showQuizIntro ? "bg-white/25" : "bg-white dark:bg-white/15",
+                              : "bg-white dark:bg-white/15",
                         )}
                       />
                     );
                   })}
                 </div>
               </div>
-            )
+            ) : null
           ) : null}
         </div>
 
@@ -412,8 +380,7 @@ export default function ProfessionQuizPathPage() {
                   quiz={activeAtom.quiz}
                   fallbackQuestion={activeAtom.title}
                   result={quizResult}
-                  onTimerChange={setQuizTimer}
-                  onTimeUp={handleCloseLesson}
+                  onStatusChange={setQuizStatus}
                   onRetry={() => setQuizResult(null)}
                   onContinue={handleCloseLesson}
                   onSubmit={handleSubmitQuiz}

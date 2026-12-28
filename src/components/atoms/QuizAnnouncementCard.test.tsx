@@ -23,7 +23,7 @@ describe("Atoms quiz introduction", () => {
   it("plays the glasses animation once and describes a single question", () => {
     translations.mockReturnValue({ language: "en", t: en });
     const html = renderToStaticMarkup(<QuizAnnouncementCard quiz={question} />);
-    expect(html).toContain("Answer 1 question in 30 sec.");
+    expect(html).toContain("Answer 1 question.");
     expect(html).not.toContain("per question");
     expect(animation.mock.lastCall?.[0]).toMatchObject({
       src: "/lovable-uploads/breneo-ai-with-glasses.json",
@@ -46,16 +46,16 @@ describe("Atoms quiz introduction", () => {
   });
 
   it.each([
-    [2, en, "Answer 2 questions in 1 min.", "30 seconds per question"],
-    [5, en, "Answer 5 questions in 2 min 30 sec.", "30 seconds per question"],
-    [10, ka, "10 კითხვაზე პასუხის გასაცემად გაქვს 5 წთ.", "თითო კითხვაზე 30 წამი"],
-  ] as const)("shows the exact time for %i questions", (count, locale, instruction, pace) => {
+    [2, en, "Answer 2 questions."],
+    [5, en, "Answer 5 questions."],
+    [10, ka, "10 კითხვას უპასუხე."],
+  ] as const)("shows %i questions without a time limit", (count, locale, instruction) => {
     translations.mockReturnValue({ language: locale === ka ? "ka" : "en", t: locale });
     const quiz = { questions: Array(count).fill(question) };
     const html = renderToStaticMarkup(<QuizAnnouncementCard quiz={quiz} compact />);
     expect(html).toContain(locale.atoms.quizEncouragement);
     expect(html).toContain(instruction);
-    expect(html).toContain(pace);
+    expect(html).not.toMatch(/seconds per question|წამი|წთ/);
   });
 
   it.each(["en", "ka"] as const)("loads only the %s intro voice", (language) => {

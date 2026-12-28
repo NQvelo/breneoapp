@@ -12,6 +12,7 @@ import type {
 } from "./types";
 import {
   buildSubmitQuizBody,
+  collectAtomQuiz,
   normalizeAtomLessons,
   normalizeAtomQuiz,
 } from "./quizUtils";
@@ -277,11 +278,12 @@ function catalogFromPathItems(atoms: AtomPathItem[]): AtomCatalogItem[] {
 }
 
 function normalizeAtomPayload(data: Atom): Atom {
+  const lessons = normalizeAtomLessons(data.lessons);
   return {
     ...data,
     content_cards: Array.isArray(data.content_cards) ? data.content_cards : [],
-    lessons: normalizeAtomLessons(data.lessons),
-    quiz: normalizeAtomQuiz(data.quiz),
+    lessons,
+    quiz: collectAtomQuiz(normalizeAtomQuiz(data.quiz), lessons),
     total_atoms:
       typeof data.total_atoms === "number" && data.total_atoms > 0
         ? data.total_atoms
