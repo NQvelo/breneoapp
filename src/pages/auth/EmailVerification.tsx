@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import apiClient from "@/api/auth/apiClient";
 import { API_ENDPOINTS } from "@/api/auth/endpoints";
+import { clearRegistration, pendingRegistration } from "@/api/auth/emailVerification";
+import { useVerificationResend } from "@/hooks/useVerificationResend";
 import { isDuplicateEmailError } from "@/api/auth/registration";
 import axios from "axios";
 import { AuthCoverImage } from "@/components/auth/AuthCoverImage";
@@ -18,17 +20,31 @@ const EmailVerification: React.FC = () => {
   const { login } = useAuth();
   const [code, setCode] = useState<string[]>(["", "", "", "", "", ""]);
   const [isLoading, setIsLoading] = useState(false);
+  const [resendPassword, setResendPassword] = useState("");
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const { emailVerification: t, resetPassword, auth } = useTranslation();
 
-  // Get email from state
-  const email =
-    location.state?.email ||
-    sessionStorage.getItem("tempEmail") ||
-    sessionStorage.getItem("tempAcademyEmail");
-  const password = sessionStorage.getItem("tempPassword");
-  const isAcademy = location.state?.isAcademy || false;
+  const userEmail = sessionStorage.getItem("tempEmail");
+  const academyEmail = sessionStorage.getItem("tempAcademyEmail");
+  const isAcademy = location.state?.isAcademy ?? (!userEmail && !!academyEmail);
+  const role = isAcademy ? "academy" : "user";
+  const email = location.state?.email || (isAcademy ? academyEmail : userEmail);
+  const password =
+    !isAcademy && email === userEmail ? sessionStorage.getItem("tempPassword") : null;
+  const registration = email ? pendingRegistration(role, email) : null;
+  const { seconds, isResending, canResend, handleResend, resendText } =
+    useVerificationResend(
+      role,
+      registration && !registration.password
+        ? { ...registration, password: resendPassword }
+        : registration,
+      isLoading,
+      () => {
+        setCode(["", "", "", "", "", ""]);
+        requestAnimationFrame(() => inputRefs.current[0]?.focus());
+      },
+    );
 
   useEffect(() => {
     document.title = t.pageTitle;
@@ -51,8 +67,6 @@ const EmailVerification: React.FC = () => {
       await login(email, password);
 
       toast.success(t.loggedIn);
-      sessionStorage.removeItem("tempEmail");
-      sessionStorage.removeItem("tempPassword");
 
       // Navigation is handled by AuthContext
     } catch (loginErr) {
@@ -118,6 +132,7 @@ const EmailVerification: React.FC = () => {
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading || isResending) return;
     if (!email) {
       toast.error(t.emailMissing);
       navigate("/ka/start");
@@ -143,11 +158,10 @@ const EmailVerification: React.FC = () => {
         code: codeString,
       });
 
-      // ✅ If verification succeeds
+      clearRegistration(role, email);
       if (isAcademy) {
         // For academy, just redirect to login page
         toast.success(t.success);
-        sessionStorage.removeItem("tempAcademyEmail");
         navigate("/auth/login");
       } else {
         // For regular users, proceed to auto-login if password is available
@@ -155,7 +169,6 @@ const EmailVerification: React.FC = () => {
           await loginAndNavigate();
         } else {
           toast.success(t.success);
-          sessionStorage.removeItem("tempEmail");
           navigate("/auth/login");
         }
       }
@@ -163,8 +176,7 @@ const EmailVerification: React.FC = () => {
       const data = axios.isAxiosError(err) ? err.response?.data : undefined;
       // Another signup may have completed while the verification code was pending.
       if (isDuplicateEmailError(data)) {
-        sessionStorage.removeItem(isAcademy ? "tempAcademyEmail" : "tempEmail");
-        if (!isAcademy) sessionStorage.removeItem("tempPassword");
+        clearRegistration(role, email);
         toast.error(auth.emailExists);
         navigate("/auth/login", { replace: true });
         return;
@@ -207,7 +219,7 @@ const EmailVerification: React.FC = () => {
                         onPaste={index === 0 ? handlePaste : undefined}
                         maxLength={1}
                         required
-                        disabled={isLoading}
+                        disabled={isLoading || isResending}
                         autoFocus={index === 0}
                       />
                     ))}
@@ -217,22 +229,41 @@ const EmailVerification: React.FC = () => {
                 <Button
                   type="submit"
                   className="w-full sm:w-[23.5rem] h-12 sm:h-14 bg-[#00BFFF] text-white hover:bg-[#00BFFF]/90"
-                  disabled={isLoading}
+                  disabled={isLoading || isResending}
                 >
                   {isLoading ? resetPassword.verifying : t.verify}
                 </Button>
               </form>
 
-              <p className="text-center text-muted-foreground mt-8">
-                {t.noCode}{" "}
-                <button
-                  type="button"
-                  className="text-primary hover:underline"
-                  onClick={() => navigate("/auth/login")}
-                >
-                  {t.backToLogin}
-                </button>
-              </p>
+              {registration && (
+                <div className="mt-6 space-y-3 text-center text-sm text-muted-foreground sm:w-[23.5rem]">
+                  {!registration.password && seconds === 0 && (
+                    <label className="block text-left">
+                      {t.reenterPassword}
+                      <Input
+                        type="password"
+                        autoComplete="new-password"
+                        value={resendPassword}
+                        onChange={(event) => setResendPassword(event.target.value)}
+                        disabled={isLoading || isResending}
+                      />
+                    </label>
+                  )}
+                  {canResend ? (
+                    <a
+                      href="#resend-code"
+                      className="font-medium text-primary underline underline-offset-4"
+                      onClick={handleResend}
+                    >
+                      {resendText}
+                    </a>
+                  ) : (
+                    <span role={seconds > 0 ? "timer" : undefined} className="tabular-nums">
+                      {resendText}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -43,6 +43,7 @@ export const API_ENDPOINTS = {
   COURSES: "/api/courses/",
   // Academy: profile is tied to authenticated user (User ref in backend). Use for academy home, profile, settings, etc.
   ACADEMY: {
+    REGISTER: "/api/academy/register/",
     CHECK_REGISTRATION_EMAIL: "/api/academy/register/check-email/",
     PROFILE: "/api/academy/profile/",
     DETAIL: "/api/academy/", // For academy detail by ID: /api/academy/<academy_id>/

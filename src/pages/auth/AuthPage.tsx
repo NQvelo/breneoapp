@@ -13,6 +13,7 @@ import axios from "axios";
 import { AuthCoverImage } from "@/components/auth/AuthCoverImage";
 import { AuthPageHeader } from "@/components/auth/AuthPageHeader";
 import { RegistrationEmailInput } from "@/components/auth/RegistrationEmailInput";
+import { rememberRegistration } from "@/api/auth/emailVerification";
 import { isDuplicateEmailError } from "@/api/auth/registration";
 import { AuthLegalNotice } from "@/components/auth/AuthLegalNotice";
 import { useTranslation } from "@/contexts/LanguageContext";
@@ -53,13 +54,14 @@ const AuthPage: React.FC = () => {
     const phoneNumber = `${selectedCountry?.dial_code}${phone}`;
 
     try {
-      await apiClient.post(API_ENDPOINTS.AUTH.REGISTER, {
+      const registration = {
         first_name: firstName,
         last_name: lastName,
-        email: email,
+        email,
         phone_number: phoneNumber,
-        password: password,
-      });
+        password,
+      };
+      const response = await apiClient.post(API_ENDPOINTS.AUTH.REGISTER, registration);
 
       if (openedFromOnboarding && hasCompletedOnboarding()) {
         localStorage.setItem(
@@ -72,12 +74,10 @@ const AuthPage: React.FC = () => {
       }
       sessionStorage.removeItem(ONBOARDING_SIGNUP_INTENT_KEY);
 
-      // Save email & password temporarily for auto-login
-      sessionStorage.setItem("tempEmail", email);
-      sessionStorage.setItem("tempPassword", password);
-
-      navigate("/email-verification");
-      toast.success(t.auth.registrationSuccess);
+      rememberRegistration(registration);
+      navigate("/email-verification", { state: { email, isAcademy: false } });
+      if (response.status === 202) toast.warning(t.emailVerification.deliveryDelayed);
+      else toast.success(t.auth.registrationSuccess);
     } catch (err: unknown) {
       let errorMessage = t.auth.registrationFailed;
       if (axios.isAxiosError(err) && err.response) {

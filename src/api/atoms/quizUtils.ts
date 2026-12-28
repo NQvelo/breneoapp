@@ -7,6 +7,9 @@ import type {
   AtomSingleQuiz,
 } from "./types";
 
+/** Each question gets its own timer, both in the lesson view and the story deck. */
+export const QUESTION_DURATION_SECONDS = 30;
+
 export type AtomQuizSubmitBody =
   | { selected_option_indexes: AtomQuizOptionIndex[] }
   | { selected_option_index: AtomQuizOptionIndex };

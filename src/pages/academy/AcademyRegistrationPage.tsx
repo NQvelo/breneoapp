@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { AuthCoverImage } from "@/components/auth/AuthCoverImage";
 import { AuthPageHeader } from "@/components/auth/AuthPageHeader";
 import { RegistrationEmailInput } from "@/components/auth/RegistrationEmailInput";
+import { rememberRegistration } from "@/api/auth/emailVerification";
 import { isDuplicateEmailError } from "@/api/auth/registration";
 import { API_ENDPOINTS } from "@/api/auth/endpoints";
 import { AuthLegalNotice } from "@/components/auth/AuthLegalNotice";
@@ -83,28 +84,27 @@ const AcademyRegistrationPage = () => {
     setIsLoading(true);
     const phoneNumber = `${selectedCountry?.dial_code}${phone}`;
     try {
-      const response = await fetch(`${API_BASE_URL}/api/academy/register/`, {
+      const registration = {
+        name,
+        email,
+        password,
+        phone_number: phoneNumber,
+        description,
+        website,
+      };
+      const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.ACADEMY.REGISTER}`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name,
-          email,
-          password,
-          phone_number: phoneNumber,
-          description,
-          website,
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(registration),
       });
 
       const contentType = response.headers.get("content-type");
       if (contentType && contentType.indexOf("application/json") !== -1) {
         const data = await response.json();
         if (response.ok) {
-          toast.success(t.academyRegistration.success);
-          // Store email for verification page
-          sessionStorage.setItem("tempAcademyEmail", email);
+          if (response.status === 202) toast.warning(t.emailVerification.deliveryDelayed);
+          else toast.success(t.academyRegistration.success);
+          rememberRegistration(registration);
           navigate("/email-verification", {
             state: { email, isAcademy: true },
           });

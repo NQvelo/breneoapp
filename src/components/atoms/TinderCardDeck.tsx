@@ -12,6 +12,7 @@ export const cardShellClassName = cn(
 export interface DeckSlide {
   key: string;
   content: React.ReactNode;
+  className?: string;
 }
 
 interface TinderCardDeckProps {
@@ -119,7 +120,7 @@ export function TinderCardDeck({
               duration: 0.38,
               ease: [0.32, 0.72, 0, 1],
             }}
-            className={cn(cardShellClassName, "z-20 bg-card")}
+            className={cn(cardShellClassName, "z-20 bg-card", activeSlide.className)}
             style={{ originX: 0.5, originY: 0.5 }}
           >
             {activeSlide.content}

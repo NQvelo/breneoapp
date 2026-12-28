@@ -8,6 +8,7 @@ import {
 } from "react";
 import { ChevronLeft, ChevronRight, Clock, Loader2 } from "@/components/icons";
 import {
+  QUESTION_DURATION_SECONDS,
   normalizeQuizQuestions,
   type AtomCheckQuestionResult,
   type AtomQuiz,
@@ -18,8 +19,6 @@ import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/contexts/LanguageContext";
 import { cn } from "@/lib/utils";
 import { QuizResultModal } from "./QuizResultModal";
-
-export const QUESTION_DURATION_SECONDS = 30; // 0.5 min per question
 
 export interface QuizTimerState {
   timeLeft: number;

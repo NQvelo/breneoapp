@@ -1,5 +1,6 @@
 export { atomsApi } from "./atomsApi";
 export {
+  QUESTION_DURATION_SECONDS,
   buildSubmitQuizBody,
   isMultiQuestionQuiz,
   normalizeAtomLessons,

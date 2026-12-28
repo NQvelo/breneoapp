@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import { AuthCoverImage } from "@/components/auth/AuthCoverImage";
 import { AuthPageHeader } from "@/components/auth/AuthPageHeader";
 import { RegistrationEmailInput } from "@/components/auth/RegistrationEmailInput";
+import { clearResendDeadline, markCodeSent } from "@/api/auth/emailVerification";
+import { useVerificationResend } from "@/hooks/useVerificationResend";
 import { isDuplicateEmailError } from "@/api/auth/registration";
 import { AuthLegalNotice } from "@/components/auth/AuthLegalNotice";
 import apiClient from "@/api/auth/apiClient";
@@ -61,9 +63,6 @@ const EMPLOYEE_COUNT_OPTIONS = [
 
 /** Register / resend can block on email delivery; default axios 10s is often too short. */
 const EMPLOYER_REGISTER_TIMEOUT_MS = 45_000;
-
-const SESSION_EMPLOYER_FIRST = "tempEmployerFirstName";
-const SESSION_EMPLOYER_LAST = "tempEmployerLastName";
 
 function buildEmployerRegisterBody(
   first: string,
@@ -210,8 +209,18 @@ const EmployerRegistrationPage = () => {
   const [industries, setIndustries] = useState<AggregatorIndustry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLogoUploading, setIsLogoUploading] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
-  const [isResending, setIsResending] = useState(false);
+  const { seconds, isResending, canResend, handleResend, resendText } =
+    useVerificationResend(
+      "employer",
+      step === 2
+        ? buildEmployerRegisterBody(firstName, lastName, email, password)
+        : null,
+      isLoading,
+      () => {
+        setCode(["", "", "", "", "", ""]);
+        requestAnimationFrame(() => inputRefs.current[0]?.focus());
+      },
+    );
 
   const [selectedCountry, setSelectedCountry] = useState<Country | undefined>(
     countries.find((c) => c.code === "GE"),
@@ -240,14 +249,6 @@ const EmployerRegistrationPage = () => {
       }
     };
   }, [companyLogoPreview]);
-
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = window.setInterval(() => {
-      setResendCooldown((s) => (s <= 1 ? 0 : s - 1));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [resendCooldown]);
 
   /** Step 3 company search needs a JWT; restore session after refresh or if post-verify login failed. */
   useEffect(() => {
@@ -330,9 +331,7 @@ const EmployerRegistrationPage = () => {
       const emailNorm = email.trim().toLowerCase();
       sessionStorage.setItem("tempEmployerEmail", emailNorm);
       sessionStorage.setItem("tempEmployerPassword", password);
-      sessionStorage.setItem(SESSION_EMPLOYER_FIRST, first);
-      sessionStorage.setItem(SESSION_EMPLOYER_LAST, last);
-      setResendCooldown(60);
+      markCodeSent("employer", emailNorm);
       setStep(2);
     } catch (err: unknown) {
       const ax = err as { response?: { data?: unknown; status?: number } };
@@ -382,56 +381,9 @@ const EmployerRegistrationPage = () => {
     }
   };
 
-  const handleResendVerification = async () => {
-    const emailStored = sessionStorage.getItem("tempEmployerEmail");
-    const passwordStored = sessionStorage.getItem("tempEmployerPassword");
-    const fn = sessionStorage.getItem(SESSION_EMPLOYER_FIRST);
-    const ln = sessionStorage.getItem(SESSION_EMPLOYER_LAST);
-    if (!emailStored || !passwordStored || !fn || !ln) {
-      toast.error(t.employerRegistration.sessionExpiredResend);
-      return;
-    }
-    if (resendCooldown > 0 || isResending) return;
-
-    setIsResending(true);
-    try {
-      const payload = buildEmployerRegisterBody(
-        fn,
-        ln,
-        emailStored,
-        passwordStored,
-      );
-      const res = await apiClient.post(
-        API_ENDPOINTS.EMPLOYER.REGISTER,
-        payload,
-        { timeout: EMPLOYER_REGISTER_TIMEOUT_MS },
-      );
-      const msg =
-        (res.data &&
-          typeof res.data === "object" &&
-          "message" in res.data &&
-          typeof (res.data as { message?: string }).message === "string" &&
-          (res.data as { message: string }).message) ||
-        t.employerRegistration.codeResent;
-      if (res.status === 202) {
-        toast.warning(msg);
-      } else {
-        toast.success(msg);
-      }
-      setResendCooldown(60);
-      setCode(["", "", "", "", "", ""]);
-    } catch (err: unknown) {
-      const ax = err as { response?: { data?: unknown; status?: number } };
-      toast.error(
-        formatApiErrors(ax.response?.data, { status: ax.response?.status }),
-      );
-    } finally {
-      setIsResending(false);
-    }
-  };
-
   const handleStep2 = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading || isResending) return;
     const emailStored = (
       sessionStorage.getItem("tempEmployerEmail") || email.trim()
     )
@@ -461,6 +413,7 @@ const EmployerRegistrationPage = () => {
           (res.data as { message: string }).message) ||
         t.employerRegistration.emailVerified;
       toast.success(msg);
+      clearResendDeadline("employer", emailStored);
 
       const passwordStored = sessionStorage.getItem("tempEmployerPassword");
       if (passwordStored) {
@@ -751,8 +704,6 @@ const EmployerRegistrationPage = () => {
 
       sessionStorage.removeItem("tempEmployerEmail");
       sessionStorage.removeItem("tempEmployerPassword");
-      sessionStorage.removeItem(SESSION_EMPLOYER_FIRST);
-      sessionStorage.removeItem(SESSION_EMPLOYER_LAST);
 
       if (aggregatorCompanyOk) {
         if (pendingJoinApproval) {
@@ -941,7 +892,7 @@ const EmployerRegistrationPage = () => {
                           onKeyDown={(e) => handleKeyDown(index, e)}
                           onPaste={index === 0 ? handlePaste : undefined}
                           maxLength={1}
-                          disabled={isLoading}
+                          disabled={isLoading || isResending}
                           autoFocus={index === 0}
                         />
                       ))}
@@ -950,7 +901,7 @@ const EmployerRegistrationPage = () => {
                   <Button
                     type="submit"
                     className="!mt-8 h-12 w-full bg-[#00BFFF] text-white hover:bg-[#00BFFF]/90 sm:h-14 sm:w-[23.5rem]"
-                    disabled={isLoading}
+                    disabled={isLoading || isResending}
                   >
                     {isLoading
                       ? t.employerRegistration.verifying
@@ -959,31 +910,26 @@ const EmployerRegistrationPage = () => {
                   <button
                     type="button"
                     className="w-full text-center text-sm text-primary hover:underline sm:w-[23.5rem]"
+                    disabled={isLoading || isResending}
                     onClick={() => setStep(1)}
                   >
                     {t.employerRegistration.back}
                   </button>
-                  <div className="space-y-2 border-t border-border/60 pt-2 text-center sm:w-[23.5rem]">
-                    <p className="text-sm text-muted-foreground">
-                      {t.employerRegistration.didntGetCode}
-                    </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full"
-                      disabled={resendCooldown > 0 || isResending || isLoading}
-                      onClick={handleResendVerification}
-                    >
-                      {isResending
-                        ? t.employerRegistration.sending
-                        : resendCooldown > 0
-                          ? t.employerRegistration.resendCodeIn.replace(
-                              "{seconds}",
-                              String(resendCooldown),
-                            )
-                          : t.employerRegistration.resendCode}
-                    </Button>
-                  </div>
+                  <p className="text-center text-sm text-muted-foreground sm:w-[23.5rem]">
+                    {canResend ? (
+                      <a
+                        href="#resend-code"
+                        className="font-medium text-primary underline underline-offset-4"
+                        onClick={handleResend}
+                      >
+                        {resendText}
+                      </a>
+                    ) : (
+                      <span role={seconds > 0 ? "timer" : undefined} className="tabular-nums">
+                        {resendText}
+                      </span>
+                    )}
+                  </p>
                 </form>
               )}
 

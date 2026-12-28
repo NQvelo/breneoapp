@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { GlassCloseButton } from "@/components/ui/glass-close-button";
 import {
   normalizeQuizQuestions,
@@ -19,6 +20,8 @@ import { SlidePreview } from "./SlidePreview";
 import { StoryProgressBar } from "./StoryProgressBar";
 import { cn } from "@/lib/utils";
 
+const EMPTY_LESSONS: AtomLesson[] = [];
+
 interface StoryContainerProps {
   cards: ContentCard[];
   lessons?: AtomLesson[];
@@ -37,7 +40,7 @@ interface StoryContainerProps {
 
 export function StoryContainer({
   cards,
-  lessons = [],
+  lessons = EMPTY_LESSONS,
   quiz,
   atomTitle,
   lessonTitle,
@@ -158,13 +161,16 @@ export function StoryContainer({
 
     items.push({
       key: "announcement",
+      className: "atom-quiz-intro [--intro-center:25%] [--intro-height:64%]",
       content: (
-        <div data-no-tap-nav>
-          <QuizAnnouncementCard
-            message={t.atoms.quizAnnouncement}
-            buttonLabel={t.atoms.startQuiz}
-            onContinue={goToQuiz}
-          />
+        <div data-no-tap-nav className="max-h-[68dvh] space-y-5 overflow-y-auto">
+          <QuizAnnouncementCard quiz={quiz} compact />
+          <Button
+            className="w-full bg-cyan-300 text-cyan-950 hover:bg-cyan-200 dark:bg-cyan-300 dark:hover:bg-cyan-200"
+            onClick={goToQuiz}
+          >
+            {t.atoms.startQuiz}
+          </Button>
         </div>
       ),
     });
@@ -195,7 +201,6 @@ export function StoryContainer({
   }, [
     atomTitle,
     sortedCards,
-    t.atoms.quizAnnouncement,
     t.atoms.startQuiz,
     quiz,
     onSubmit,

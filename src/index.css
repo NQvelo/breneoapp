@@ -324,6 +324,15 @@
   }
 }
 
+.atom-quiz-intro {
+  background:
+    url("./assets/quiz-intro-arcs.svg") center top / 100% var(--intro-height, 100%) no-repeat,
+    radial-gradient(ellipse 39% 30% at 49% var(--intro-center, 40%), #00dcef99, transparent 85%),
+    radial-gradient(ellipse 65% 68% at 91% 10%, #496891, transparent 95%),
+    radial-gradient(ellipse 60% 55% at 0% 70%, #006d81, transparent 92%),
+    linear-gradient(150deg, #00394c 10%, #064962 46%, #052438 100%);
+}
+
 .atom-mobile-ambient-gradient {
   background-image: linear-gradient(
     to top,

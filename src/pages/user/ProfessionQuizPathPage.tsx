@@ -15,6 +15,7 @@ import {
   resolveCurrentPathAtom,
   resolveFloatingAtomActionMode,
 } from "@/components/atoms/atomPathState";
+import { QuizAnnouncementCard } from "@/components/atoms/QuizAnnouncementCard";
 import { PathComplete } from "@/components/atoms/PathComplete";
 import {
   QuizCard,
@@ -144,8 +145,10 @@ export default function ProfessionQuizPathPage() {
 
     return steps;
   }, [activeAtom]);
-  const totalLessonSteps = contentSteps.length + 1;
-  const isQuizStep = activeStep >= contentSteps.length;
+  const quizIntroStep = contentSteps.length;
+  const totalLessonSteps = quizIntroStep + 2;
+  const isQuizIntro = activeStep === quizIntroStep;
+  const isQuizStep = activeStep > quizIntroStep;
   const activeContentStep = contentSteps[activeStep];
   const handlePreviousStep = () =>
     setActiveStep((step) => Math.max(step - 1, 0));
@@ -246,10 +249,18 @@ export default function ProfessionQuizPathPage() {
     (!!atomIdParam && !!path && !isAtomPlayable) ||
     isAtomError;
 
+  const showQuizIntro = isQuizIntro && !!activeAtom && !isLoading && !hasError;
   const lessonView = atomIdParam ? (
-    <div className="fixed inset-0 z-[45] flex h-[100dvh] w-full flex-col bg-[#eef3ff] text-slate-900 dark:bg-[#12141a] dark:text-white">
+    <div
+      className={cn(
+        "fixed inset-0 z-[45] flex h-[100dvh] w-full flex-col",
+        showQuizIntro
+          ? "atom-quiz-intro text-white"
+          : "bg-[#eef3ff] text-slate-900 dark:bg-[#12141a] dark:text-white",
+      )}
+    >
       <header className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-4 md:grid-cols-3 md:gap-4 md:px-8 md:py-6">
-        <div className="flex items-center justify-start">
+        <div className={cn("flex items-center justify-start", showQuizIntro && "brightness-0 invert")}>
           <img
             src="/lovable-uploads/breneo-only-logo.png"
             alt="Breneo Logo"
@@ -322,7 +333,7 @@ export default function ProfessionQuizPathPage() {
                             ? "bg-green-500 dark:bg-green-600"
                             : isActive
                               ? "bg-[#01bfff]"
-                              : "bg-white dark:bg-white/15",
+                              : showQuizIntro ? "bg-white/25" : "bg-white dark:bg-white/15",
                         )}
                       />
                     );
@@ -342,7 +353,13 @@ export default function ProfessionQuizPathPage() {
         </div>
       </header>
 
-      <div className="w-full flex-1 overflow-y-auto px-5 pb-36 pt-6">
+      <div
+        key={activeStep}
+        className={cn(
+          "w-full flex-1 overflow-y-auto px-5 pt-6",
+          isQuizIntro ? "pb-24" : "pb-36",
+        )}
+      >
         <div className="mx-auto flex h-full min-h-full w-full max-w-xl flex-col justify-start">
           {isLoading ? (
             <div className="space-y-4">
@@ -405,6 +422,8 @@ export default function ProfessionQuizPathPage() {
                   className="mx-auto w-full max-w-[500px]"
                 />
               </div>
+            ) : isQuizIntro ? (
+              <QuizAnnouncementCard quiz={activeAtom.quiz} />
             ) : activeContentStep ? (() => {
               const { title: cardTitle, bodyCard } = splitCardHeading(
                 activeContentStep.card,
@@ -436,37 +455,49 @@ export default function ProfessionQuizPathPage() {
                       className="text-foreground"
                     />
                   </div>
-                  <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-[#eef3ff] dark:border-white/10 dark:bg-[#12141a]">
-                    <div className="atom-action-footer-inner mx-auto flex w-full max-w-xl items-center gap-3 px-4 pt-3 md:px-5 md:py-4 md:pb-4">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon-lg"
-                        disabled={activeStep === 0}
-                        onClick={handlePreviousStep}
-                        aria-label={t.atoms.previousStep}
-                        className="border-gray-300 bg-gray-50 text-gray-900 hover:bg-gray-100 hover:text-gray-900 dark:border-white/20 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 dark:hover:text-white"
-                      >
-                        <ChevronLeft className="h-5 w-5" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="default"
-                        fullWidth
-                        onClick={handleNextStep}
-                        className="min-w-0 flex-1 px-2 md:px-6"
-                      >
-                        {activeStep === contentSteps.length - 1
-                          ? t.atoms.startQuiz
-                          : t.atoms.continueStep}
-                        <ChevronRight className="ml-1 h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
                 </div>
               );
             })() : null
           ) : null}
+          {!isLoading && !hasError && profession && activeAtom && !isQuizStep && (
+            <div
+              className={cn(
+                "fixed inset-x-0 bottom-0 z-40",
+                isQuizIntro
+                  ? "bg-gradient-to-t from-[#052438]/80 to-transparent"
+                  : "border-t border-slate-200/80 bg-[#eef3ff] dark:border-white/10 dark:bg-[#12141a]",
+              )}
+            >
+              <div className="atom-action-footer-inner mx-auto flex w-full max-w-xl items-center gap-3 px-4 pt-3 md:px-5 md:py-4 md:pb-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-lg"
+                  disabled={activeStep === 0}
+                  onClick={handlePreviousStep}
+                  aria-label={t.atoms.previousStep}
+                  className={isQuizIntro
+                    ? "border-white/30 bg-white/10 text-white hover:bg-white/20 dark:text-white"
+                    : "border-gray-300 bg-gray-50 text-gray-900 hover:bg-gray-100 hover:text-gray-900 dark:border-white/20 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 dark:hover:text-white"}
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="default"
+                  fullWidth
+                  onClick={handleNextStep}
+                  className={cn(
+                    "min-w-0 flex-1 px-2 md:px-6",
+                    isQuizIntro && "bg-cyan-300 text-cyan-950 hover:bg-cyan-200 dark:bg-cyan-300 dark:hover:bg-cyan-200",
+                  )}
+                >
+                  {isQuizIntro ? t.atoms.startQuiz : t.atoms.continueStep}
+                  <ChevronRight className="ml-1 h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
