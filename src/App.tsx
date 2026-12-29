@@ -8,7 +8,8 @@
 import React from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "./queryClient";
 import { BrowserRouter } from "react-router-dom";
 import { PostHogPageViewTracker } from "@/components/analytics/PostHogPageViewTracker";
 import { IosPwaInstallGuideModal } from "@/components/common/IosPwaInstallGuideModal";
@@ -18,8 +19,6 @@ import { LanguageProvider } from "./contexts/LanguageContext";
 import { FontSizeProvider } from "./contexts/FontSizeContext";
 import { SubscriptionProvider } from "./contexts/SubscriptionContext";
 import { AppRoutes } from "./routes/AppRoutes";
-
-const queryClient = new QueryClient();
 
 function AppShell() {
   return (

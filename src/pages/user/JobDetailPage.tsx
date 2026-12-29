@@ -63,6 +63,7 @@ import { extractJobSkills } from "@/utils/jobMatchUtils";
 import { normalizeSkillName } from "@/services/matching";
 import { resolveJobDisplayRequiredSkills } from "@/utils/jobSkillsResolve";
 import { useUserSkillsForMatch } from "@/hooks/useUserSkillsForMatch";
+import { observeJobView } from "@/api/jobs/jobView";
 import { useJobMatch } from "@/hooks/useBackendJobMatches";
 import {
   formatJobSalaryDisplay,
@@ -202,6 +203,11 @@ const JobDetailPage = () => {
       is_external: !jobSupportsInAppApply(jobDetail),
     });
   }, [jobDetail, applicationJobId]);
+
+  const viewedJobId = user?.id && jobDetail && !error ? String(applicationJobId) : "";
+  useEffect(() => {
+    if (viewedJobId) return observeJobView(viewedJobId);
+  }, [viewedJobId, user?.id]);
 
   // Handle scroll detection for fixed bottom bar
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { invalidateJobMatches } from "@/queryClient";
 import { TokenManager } from "@/api/auth/tokenManager";
 import { getJobApplicationsApiBaseUrl } from "@/api/employer/employerJobsApiBase";
 import type { JobApplicationUserFields } from "@/api/jobs/applicationUserFields";
@@ -164,6 +165,7 @@ async function requestApplicationsApi<T>(
     );
   }
 
+  if (init.method && init.method !== "GET") invalidateJobMatches();
   return body.data as T;
 }
 
