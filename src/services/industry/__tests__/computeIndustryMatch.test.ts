@@ -115,6 +115,12 @@ describe("computeIndustryMatch - integration", () => {
 });
 
 describe("industry data quality", () => {
+  it("matches local employer sectors without equating lending and banking", () => {
+    expect(computeIndustryMatch(["ლიზინგი"], { lending: 2 }).percent).toBe(100);
+    expect(computeIndustryMatch(["ლოჯისტიკა"], { ლოგისტიკა: 1 }).percent).toBe(100);
+    expect(computeIndustryMatch(["financial institution"], { fintech: 2 }).percent).toBe(0);
+    expect(computeIndustryMatch(["lending"], { banking: 1 }).percent).toBe(0);
+  });
   it("keeps missing values distinct from a real non-match", () => {
     expect(computeIndustryMatch(["banking"], {}).percent).toBeNull();
     expect(computeIndustryMatch(["banking"], { retail: 0 }).isNa).toBe(true);
