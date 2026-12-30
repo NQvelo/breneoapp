@@ -44,7 +44,7 @@ import {
 } from "@/components/icons";
 import apiClient from "@/api/auth/apiClient";
 import { API_ENDPOINTS } from "@/api/auth/endpoints";
-import type { ApiJobMatch } from "@/api/jobs/jobMatchesApi";
+import { observeMatchCard, type HomeMatch } from "@/api/jobs/matchImpressions";
 import { useJobMatchList } from "@/hooks/useBackendJobMatches";
 import { formatJobSalaryDisplay } from "@/utils/jobSalaryFormat";
 import {
@@ -142,6 +142,8 @@ interface Job {
   work_arrangement?: string;
   is_saved: boolean;
   matchPercentage?: number;
+  related?: boolean;
+  impressionToken?: string;
 }
 
 interface Course {
@@ -222,7 +224,15 @@ const formatHomeJobDate = (postedAt: string | null): string => {
   });
 };
 
-const matchToHomeJob = (match: ApiJobMatch, savedJobIds: string[]): Job => {
+function RecommendationCard({ token, ...props }: React.ComponentPropsWithoutRef<typeof Card> & { token?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (token && ref.current) return observeMatchCard(ref.current, token);
+  }, [token]);
+  return <Card ref={ref} {...props} />;
+}
+
+const matchToHomeJob = (match: HomeMatch, savedJobIds: string[]): Job => {
   const company = match.company?.trim() || "Unknown Company";
   const logo = match.company_logo?.trim() || undefined;
   const workMode =
@@ -249,6 +259,8 @@ const matchToHomeJob = (match: ApiJobMatch, savedJobIds: string[]): Job => {
     work_arrangement: resolveJobWorkArrangement(card),
     is_saved: savedJobIds.includes(String(match.id)),
     matchPercentage: match.match_percent,
+    related: match.recommendation_kind === "related",
+    impressionToken: match.impression_token,
   };
 };
 
@@ -755,7 +767,8 @@ const UserHome = () => {
 
   const renderJobCardsContent = (jobRows: Job[]) =>
     jobRows.map((job) => (
-      <Card
+      <RecommendationCard
+        token={job.impressionToken}
         key={job.id}
         className="group flex h-full max-md:h-[300px] flex-col self-stretch transition-all duration-200 overflow-hidden rounded-3xl flex-shrink-0 snap-start cursor-pointer w-[calc((100%-2rem)/3)] min-w-[280px] hover:shadow-soft"
         onClick={() => {
@@ -859,7 +872,7 @@ const UserHome = () => {
             </Button>
           </div>
         </CardContent>
-      </Card>
+      </RecommendationCard>
     ));
 
   const renderJobsCarouselSection = ({
@@ -883,7 +896,16 @@ const UserHome = () => {
   }) => (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-bold text-gray-900 mb-1">{title}</h2>
+        <div>
+          <h2 className="text-lg font-bold text-gray-900 mb-1">{title}</h2>
+          {!isLoading && !error && jobs[0]?.related && (
+            <p className="text-sm text-gray-600">
+              {language === "ka"
+                ? "მონათესავე პროფესიები · ამ რეგიონში პირდაპირი შესაბამისობა ჯერ არ მოიძებნა."
+                : "Related roles · No direct matches in this region yet."}
+            </p>
+          )}
+        </div>
         {!isLoading && !error && jobs.length > 0 && (
           <div className="flex items-center gap-2">
             <Button
@@ -1066,7 +1088,7 @@ const UserHome = () => {
             ) : (
               <>
                 {renderJobsCarouselSection({
-                  title: "Georgian jobs for you",
+                  title: language === "ka" ? "ვაკანსიები საქართველოში" : "Georgian jobs for you",
                   jobs: transformedGeorgianJobs,
                   isLoading: georgianJobsLoading,
                   error: georgianJobsError,
@@ -1077,7 +1099,7 @@ const UserHome = () => {
                 })}
 
                 {renderJobsCarouselSection({
-                  title: "Worldwide jobs for you",
+                  title: language === "ka" ? "ვაკანსიები საზღვარგარეთ" : "Worldwide jobs for you",
                   jobs: transformedWorldwideJobs,
                   isLoading: worldwideJobsLoading,
                   error: worldwideJobsError,
