@@ -18,9 +18,9 @@ export interface IndustryMatchLabelProps {
   /** Compact for cards; full for detail page; circle = radial like other match metrics */
   variant?: "compact" | "full" | "circle";
   className?: string;
-  /** When true, show "Loading…" under Industry years json instead of list/— */
+  /** When true, show "Loading…" under Industry experience instead of list/— */
   industryProfileLoading?: boolean;
-  /** When set, show this error under Industry years json (e.g. API failed) */
+  /** When set, show this error under Industry experience (e.g. API failed) */
   industryProfileError?: string | null;
 }
 
@@ -110,7 +110,7 @@ export function IndustryMatchLabel({
           </div>
           <div>
             <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider block mb-0.5">
-              Industry years json
+              Industry experience
             </span>
             <p
               className={cn(
@@ -146,7 +146,7 @@ export function IndustryMatchLabel({
               : "text-gray-900 dark:text-gray-100",
           )}
         >
-          {percent == null ? "—" : `${percent}%`}
+          {percent == null ? "N/A" : `${percent}%`}
         </span>
       </div>
       {showBar && percent != null && (
@@ -172,7 +172,7 @@ export function IndustryMatchLabel({
             </div>
             <div>
               <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider block mb-0.5">
-                Industry years json
+                Industry experience
               </span>
               <p
                 className={cn(

@@ -27,8 +27,8 @@ describe("matchJobAsShownOnJobPost", () => {
       buildUserMatchProfileFromSkillTest(userSkills),
     ).overallPercent;
 
-    // 1 of 2 required skills, with experience and industry unspecified (counted as 0).
-    expect(onPost).toBe(25);
+    // 1 of 2 skills. Missing industry is excluded from the local preview denominator (50 × 0.5 / 0.8).
+    expect(onPost).toBe(31);
     expect(widerListing).not.toBe(onPost);
   });
 

@@ -133,52 +133,6 @@ function parseMinYears(raw: string | undefined): number | null {
   return null;
 }
 
-/** Infer industry tags from role category / job title (simple mapping) */
-const ROLE_TO_INDUSTRY: Record<string, string[]> = {
-  engineering: ["Technology", "Software"],
-  software: ["Technology", "Software"],
-  "data science": ["Technology", "Data & Analytics"],
-  "product management": ["Product", "Technology"],
-  design: ["Design", "Creative"],
-  marketing: ["Marketing", "Advertising"],
-  sales: ["Sales", "Business Development"],
-  finance: ["Finance", "FinTech"],
-  healthcare: ["Healthcare"],
-  "customer support": ["Customer Service"],
-  operations: ["Operations"],
-};
-
-function inferIndustryTags(
-  roleCategory: unknown,
-  jobIndustry: unknown,
-  title: unknown,
-): string[] {
-  const tags: string[] = [];
-  const industryStr = asMatchText(jobIndustry).trim();
-  if (industryStr) {
-    industryStr.split(/[,;|/]/).forEach((t) => {
-      const t2 = t.trim();
-      if (t2) tags.push(t2);
-    });
-  }
-  const roleLower = asMatchText(roleCategory).toLowerCase();
-  for (const [role, industries] of Object.entries(ROLE_TO_INDUSTRY)) {
-    if (roleLower.includes(role)) {
-      industries.forEach((ind) => {
-        if (!tags.includes(ind)) tags.push(ind);
-      });
-    }
-  }
-  const titleLower = asMatchText(title).toLowerCase();
-  if (titleLower.includes("fintech") || titleLower.includes("finance")) {
-    if (!tags.includes("FinTech")) tags.push("FinTech");
-  }
-  if (titleLower.includes("e-commerce") || titleLower.includes("ecommerce")) {
-    if (!tags.includes("E-commerce")) tags.push("E-commerce");
-  }
-  return [...new Set(tags)];
-}
-
 /**
  * Build structured job from API JobDetail.
  * Uses existing fields when present; infers from description/title when not.
@@ -251,8 +205,8 @@ export function getStructuredJobFromDetail(job: JobDetail): StructuredJob {
         .map((s) => s.trim())
         .filter(Boolean);
 
-  const jobIndustry = asMatchText(job.industry ?? job.job_industry);
-  const industryTags = inferIndustryTags(roleCategory, jobIndustry, titleText);
+  const sector = raw.industry_tags ?? raw.industryTags ?? job.industry ?? job.job_industry;
+  const industryTags = parseIndustryTags(Array.isArray(sector) ? sector.join(",") : asMatchText(sector));
 
   return {
     skillsRequired: requiredNormalized,
@@ -625,7 +579,7 @@ export function matchJobToUser(
   let overallPercent = weightedOverall(
     skillsBucket.percent ?? 0,
     expLevelBucket.percent ?? 0,
-    industryBucket.percent ?? 0
+    industryBucket.percent
   );
   if (languageMissing.length > 0) {
     overallPercent = overallPercent * 0.75;

@@ -113,3 +113,17 @@ describe("computeIndustryMatch - integration", () => {
     expect(result.reasons.some((r) => r.includes("No match") && r.includes("Healthcare"))).toBe(true);
   });
 });
+
+describe("industry data quality", () => {
+  it("keeps missing values distinct from a real non-match", () => {
+    expect(computeIndustryMatch(["banking"], {}).percent).toBeNull();
+    expect(computeIndustryMatch(["banking"], { retail: 0 }).isNa).toBe(true);
+    expect(computeIndustryMatch(["unknown"], { fintech: 2 }).percent).toBeNull();
+    expect(computeIndustryMatch(["banking"], { retail: 2 }).percent).toBe(0);
+  });
+  it("normalizes aliases on both sides, including Georgian", () => {
+    expect(computeIndustryMatch(["საბანკო სექტორი"], { banking: 2 }).percent).toBe(100);
+    expect(computeIndustryMatch(["software"], { ტექნოლოგიები: 1 }).percent).toBe(100);
+    expect(computeIndustryMatch(["ტურიზმი"], { hospitality: 1 }).percent).toBe(54);
+  });
+});

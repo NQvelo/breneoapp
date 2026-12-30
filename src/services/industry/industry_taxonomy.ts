@@ -1,3 +1,5 @@
+import aliases from "./industryAliases.json";
+
 /**
  * Industry taxonomy: canonical names, synonyms, and related industries.
  * Used to normalize job industryTags and to compute industry match.
@@ -6,39 +8,8 @@
 
 /** Map variant → canonical (lowercase) industry tag */
 export const INDUSTRY_SYNONYMS: Record<string, string> = {
-  "financial services": "fintech",
-  "finance": "fintech",
-  "fs": "fintech",
-  banking: "banking",
-  payments: "payments",
-  "e commerce": "e-commerce",
-  "ecommerce": "e-commerce",
-  retail: "retail",
-  insurance: "insurance",
+  ...aliases,
   "enterprise software": "enterprise software",
-  saas: "saas",
-  "software as a service": "saas",
-  medtech: "medtech",
-  "medical technology": "medtech",
-  pharma: "pharma",
-  pharmaceutical: "pharma",
-  healthcare: "healthcare",
-  "health care": "healthcare",
-  marketplace: "marketplace",
-  "market place": "marketplace",
-  technology: "technology",
-  tech: "technology",
-  software: "technology",
-  cloud: "cloud",
-  "cloud computing": "cloud",
-  design: "design",
-  "ui/ux": "design",
-  marketing: "marketing",
-  sales: "sales",
-  hr: "hr",
-  "human resources": "hr",
-  "customer service": "customer service",
-  consulting: "consulting",
   content: "content",
 };
 
@@ -61,6 +32,12 @@ export const INDUSTRY_RELATED: Record<string, string[]> = {
   marketing: ["sales", "content"],
   sales: ["marketing"],
   content: ["design", "marketing"],
+  "real estate": ["construction"],
+  construction: ["real estate"],
+  travel: ["hospitality"],
+  hospitality: ["travel", "food service"],
+  "food service": ["hospitality", "food and beverage"],
+  "food and beverage": ["food service"],
 };
 
 /**
@@ -78,7 +55,7 @@ export function parseIndustryTags(tagsString: string | null | undefined): string
     .map((s) => s.trim().toLowerCase().replace(/\s+/g, " "))
     .filter(Boolean);
 
-  const canonical = tags.map((t) => INDUSTRY_SYNONYMS[t] ?? t).filter(Boolean);
+  const canonical = tags.map((t) => Object.prototype.hasOwnProperty.call(INDUSTRY_SYNONYMS, t) ? INDUSTRY_SYNONYMS[t] : t).filter(Boolean);
   return [...new Set(canonical)];
 }
 

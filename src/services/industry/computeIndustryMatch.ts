@@ -3,7 +3,7 @@
  * Returns percent (0..100 or null when job has no industry), reasons, and breakdown.
  */
 
-import { INDUSTRY_RELATED } from "./industry_taxonomy";
+import { INDUSTRY_RELATED, parseIndustryTags } from "./industry_taxonomy";
 import { capitalizeIndustryTag } from "./industry_taxonomy";
 
 export interface MatchedExact {
@@ -42,13 +42,17 @@ export function computeIndustryMatch(
   jobIndustryTags: string[],
   userIndustryYears: Record<string, number>
 ): IndustryMatchResult {
-  const J = jobIndustryTags.filter(Boolean);
-  const U = userIndustryYears;
+  const J = parseIndustryTags(jobIndustryTags.join(","));
+  const U: Record<string, number> = Object.create(null);
+  for (const [name, years] of Object.entries(userIndustryYears ?? {})) {
+    const [key] = parseIndustryTags(name);
+    if (key && Number.isFinite(years) && years > 0) U[key] = (U[key] ?? 0) + years;
+  }
 
-  if (J.length === 0) {
+  if (J.length === 0 || !Object.keys(U).length) {
     return {
       percent: null,
-      reasons: ["Job industry not provided"],
+      reasons: [J.length ? "Industry experience not provided" : "Job industry not provided"],
       matchedExact: [],
       matchedRelated: [],
       missing: [],
@@ -73,7 +77,7 @@ export function computeIndustryMatch(
       years = U[jNorm];
       matchedExact.push({ tag: jNorm, years });
     } else {
-      const relatedTags = INDUSTRY_RELATED[jNorm] ?? [];
+      const relatedTags = Array.isArray(INDUSTRY_RELATED[jNorm]) ? INDUSTRY_RELATED[jNorm] : [];
       const found = relatedTags.find((r) => U[r] != null && U[r] > 0);
       if (found) {
         basePoints = 0.5;

@@ -880,6 +880,7 @@ export const ka = {
   jobMatch: {
     expLevel: "გამოცდილება",
     skill: "უნარი",
+    industryUnavailable: "ვაკანსიის ან თქვენი გამოცდილების ინდუსტრია უცნობია. ეს მაჩვენებელი საერთო ქულაში არ შედის.",
     industryExp: "ინდუსტრია",
     overall: "ჯამი",
     excellentMatch: "შესანიშნავი!",

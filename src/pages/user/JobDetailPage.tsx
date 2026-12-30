@@ -1910,19 +1910,24 @@ const JobDetailPage = () => {
                         </span>
                       </div>
                       <div className="flex flex-col items-center flex-shrink-0 w-[90px] min-w-[80px]">
-                        <RadialProgress
-                          value={backendMatch.industry_percent ?? 0}
-                          size={52}
-                          strokeWidth={4}
-                          showLabel={false}
-                          percentageTextSize="sm"
-                          centerLabel={
-                            backendMatch.industry_percent != null
-                              ? undefined
-                              : "N/A"
-                          }
-                          className="flex-shrink-0 text-breneo-blue"
-                        />
+                        {backendMatch.industry_percent == null ? (
+                          <span
+                            title={t.jobMatch.industryUnavailable}
+                            aria-label={t.jobMatch.industryUnavailable}
+                            className="inline-flex h-[52px] w-[52px] items-center justify-center rounded-full border-2 border-dashed border-gray-300 text-sm font-semibold text-gray-500 dark:text-gray-300"
+                          >
+                            N/A
+                          </span>
+                        ) : (
+                          <RadialProgress
+                            value={backendMatch.industry_percent}
+                            size={52}
+                            strokeWidth={4}
+                            showLabel={false}
+                            percentageTextSize="sm"
+                            className="flex-shrink-0 text-breneo-blue"
+                          />
+                        )}
                         <span className="text-[10px] font-bold text-black dark:text-white uppercase tracking-widest mt-2">
                           {t.jobMatch.industryExp}
                         </span>

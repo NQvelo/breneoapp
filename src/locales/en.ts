@@ -874,6 +874,7 @@ export const en = {
   jobMatch: {
     expLevel: "Exp. Level",
     skill: "Skill",
+    industryUnavailable: "The job or your work history is missing industry data. This component is excluded from the overall score.",
     industryExp: "Industry Exp.",
     overall: "Overall",
     excellentMatch: "Excellent match",
