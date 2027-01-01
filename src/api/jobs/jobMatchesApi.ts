@@ -57,7 +57,7 @@ function joinList(values: string[] | undefined): string | undefined {
 
 /**
  * Ranked matches for the current search. The aggregator scores the filtered
- * candidate set and omits 0%. Highest match is first.
+ * candidate set, including 0%. Highest match is first.
  */
 export async function fetchMyJobMatchSearch(
   params: JobMatchSearchParams,
@@ -78,7 +78,7 @@ export async function fetchMyJobMatchSearch(
       limit: params.limit ?? 100,
     },
   });
-  return Array.isArray(data) ? data.filter((job) => job.match_percent > 0) : [];
+  return Array.isArray(data) ? data : [];
 }
 
 /** Score for one job. Same integer the list uses. */

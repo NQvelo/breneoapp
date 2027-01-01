@@ -2502,6 +2502,37 @@ const JobsPage = () => {
           </section>
         )}
 
+        {!topMatchesLoading &&
+          topMatchedJobs.length === 0 &&
+          (georgiaMatches.isSuccess ||
+            worldwideMatches.isSuccess ||
+            georgiaMatches.isError ||
+            worldwideMatches.isError) && (
+            <section
+              className="mb-10 rounded-3xl bg-white dark:bg-[#242424] px-6 py-8 text-center"
+              aria-live="polite"
+            >
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-breneo-blue/10 text-breneo-blue">
+                <Briefcase className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <h2 className="text-lg font-semibold text-foreground">
+                {georgiaMatches.isError || worldwideMatches.isError
+                  ? t.jobs.topMatchesUnavailable
+                  : t.jobs.topMatchesEmptyTitle}
+              </h2>
+              <p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground">
+                {t.jobs.topMatchesEmptyDescription}
+              </p>
+              <Button
+                type="button"
+                onClick={() => navigate("/jobs/search")}
+                className="mt-5 rounded-xl bg-breneo-blue text-white hover:bg-breneo-blue/90"
+              >
+                {t.jobs.browseAllJobs}
+              </Button>
+            </section>
+          )}
+
         {/* Remote Jobs Section */}
         {!isLoadingRemote && remoteJobs.length > 0 && (
           <section className="mt-10">

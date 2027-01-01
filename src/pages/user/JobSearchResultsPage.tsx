@@ -493,7 +493,7 @@ const JobSearchResultsPage = () => {
         ? (activeFilters.datePosted as PostedWithin)
         : "all";
 
-  // Backend match % orders the loaded results. 0% stays off the list.
+  // Backend match % orders the loaded results; explicit filters control visibility.
   const regularJobs = useMemo(() => {
     const windowMs = postedWithinMs(activeFilters.datePosted);
     const now = Date.now();
@@ -507,7 +507,6 @@ const JobSearchResultsPage = () => {
           });
 
     const sorted = visible.filter((job) => {
-      if ((job.matchPercentage ?? 0) <= 0) return false;
       if (activeFilters.jobTypes.length > 0) {
         const label = (job.employment_type || "").toLowerCase();
         const matchesType = activeFilters.jobTypes.some((type) =>

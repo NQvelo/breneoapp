@@ -340,6 +340,10 @@ export const en = {
   jobs: {
     title: "Jobs",
     noJobs: "No jobs found",
+    topMatchesEmptyTitle: "No personalized recommendations yet",
+    topMatchesEmptyDescription: "You can still explore active vacancies, even if they do not match your profile.",
+    topMatchesUnavailable: "Recommendations are temporarily unavailable",
+    browseAllJobs: "Browse all jobs",
     apply: "Apply",
     applied: "Applied",
     didYouApplyTitle: "Did you apply for this job?",
