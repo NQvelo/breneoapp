@@ -338,6 +338,8 @@ export const en = {
   },
   // Jobs
   jobs: {
+    recommendedTab: "Recommended",
+    allJobsTab: "All Jobs",
     title: "Jobs",
     noJobs: "No jobs found",
     topMatchesEmptyTitle: "No personalized recommendations yet",

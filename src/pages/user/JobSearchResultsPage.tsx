@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { JobsViewSwitcher } from "@/components/jobs/JobsViewSwitcher";
 import { useJobsMobileNav } from "@/components/layout/jobsMobileNavContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -1014,6 +1015,7 @@ const JobSearchResultsPage = () => {
   return (
     <DashboardLayout>
       <div className="max-w-7xl mx-auto py-6 px-2 sm:px-6 lg:px-8">
+        <JobsViewSwitcher activeView="all" />
         <div className="mb-4 flex items-center justify-between gap-2 md:hidden">
           <span className="min-w-0 whitespace-nowrap text-sm font-medium text-gray-700 dark:text-gray-300">
             {regularJobs.length > 0

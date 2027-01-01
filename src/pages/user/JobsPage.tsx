@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { JobsViewSwitcher } from "@/components/jobs/JobsViewSwitcher";
 import { useJobsMobileNav } from "@/components/layout/jobsMobileNavContext";
 import { DashboardProfileWelcome } from "@/components/home/DashboardProfileWelcome";
 import { CompanyLogo } from "@/components/jobs/CompanyLogo";
@@ -2311,6 +2312,7 @@ const JobsPage = () => {
   return (
     <DashboardLayout>
       <div className="max-w-7xl mx-auto py-6 pb-44 px-2 sm:px-6 lg:px-8 md:pb-6">
+        <JobsViewSwitcher activeView="recommended" />
         {/* Modern Search Bar */}
         <div className="mb-8 relative max-w-7xl mx-auto hidden md:block">
           <div className="flex items-center bg-white dark:bg-[#242424] rounded-3xl pl-3 md:pl-4 pr-2 md:pr-2.5 py-2.5 md:py-3 overflow-visible min-h-[3rem]">
