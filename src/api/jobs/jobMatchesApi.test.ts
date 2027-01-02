@@ -28,6 +28,15 @@ describe("jobMatchesApi skill matching", () => {
     });
   });
 
+  it("keeps zero-match vacancies in manual search results", async () => {
+    const rows = [
+      { id: 1, title: "Product Designer", match_percent: 87 },
+      { id: 2, title: "Backend developer", match_percent: 0 },
+    ];
+    getMock.mockResolvedValueOnce({ data: rows });
+    expect(await fetchMyJobMatchSearch({})).toEqual(rows);
+  });
+
   it("sends user skills with the matched job search request", async () => {
     await fetchMyJobMatchSearch({
       query: "developer",
