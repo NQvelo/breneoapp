@@ -1,5 +1,6 @@
 import React from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { jobsSearchLocation, jobsViewFromLocation } from "@/components/jobs/jobsView";
 import { useTheme } from "next-themes";
 import {
   Book1,
@@ -18,10 +19,6 @@ import { cn } from "@/lib/utils";
 import { removeLanguagePrefix } from "@/utils/localeUtils";
 import { isNavHrefActive } from "./navActive";
 import { useJobsMobileNav } from "./jobsMobileNavContext";
-
-function isJobSearchPath(pathname: string): boolean {
-  return removeLanguagePrefix(pathname) === "/jobs/search";
-}
 
 function isJobsMorphPath(pathname: string): boolean {
   const currentPath = removeLanguagePrefix(pathname);
@@ -47,7 +44,9 @@ export const MobileTabBar = React.memo(function MobileTabBar({
   navLocked = false,
   onExtensionMount,
 }: MobileTabBarProps) {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
+  const navigateHere = useNavigate();
   const { resolvedTheme } = useTheme();
   const t = useTranslation();
   const navigate = useLocalizedNavigate();
@@ -56,13 +55,12 @@ export const MobileTabBar = React.memo(function MobileTabBar({
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
   const isJobsMorphRoute = role === "user" && isJobsMorphPath(pathname);
-  const isJobSearchRoute = role === "user" && isJobSearchPath(pathname);
-  const [isExpanded, setIsExpanded] = React.useState(!isJobSearchRoute);
+  const [isExpanded, setIsExpanded] = React.useState(true);
 
-  // Start with search expanded on /jobs/search, and navbar expanded on /jobs and /jobs/:jobId.
+  // Keep the user's dock mode while switching between jobs tabs.
   React.useEffect(() => {
-    setIsExpanded(!isJobSearchRoute);
-  }, [isJobsMorphRoute, isJobSearchRoute, pathname]);
+    setIsExpanded(true);
+  }, [pathname]);
 
   const isMorphCollapsed = isJobsMorphRoute && !isExpanded;
   const isMorphExpanded = isJobsMorphRoute && isExpanded;
@@ -76,11 +74,19 @@ export const MobileTabBar = React.memo(function MobileTabBar({
       pageHandlers.onSearch(searchTerm);
       return;
     }
+    // The dashboard dock can mount before the lazy jobs page registers its handlers.
+    if (removeLanguagePrefix(pathname) === "/jobs") {
+      navigateHere(
+        jobsSearchLocation(jobsViewFromLocation(location), new URLSearchParams(location.search), searchTerm),
+        { replace: true },
+      );
+      return;
+    }
     const trimmed = searchTerm.trim();
     navigate(
-      trimmed ? `/jobs/search?search=${encodeURIComponent(trimmed)}` : "/jobs/search",
+      trimmed ? `/jobs?search=${encodeURIComponent(trimmed)}#all` : "/jobs#all",
     );
-  }, [pageHandlers, searchTerm, navigate]);
+  }, [pageHandlers, searchTerm, navigate, pathname, location, navigateHere]);
 
   const handleOpenSearchFromBubble = React.useCallback(() => {
     setIsExpanded(false);
@@ -292,7 +298,7 @@ export const MobileTabBar = React.memo(function MobileTabBar({
             zoom={1.04}
             dispersion={0.15}
             shine={glassShine}
-            shadow={glassShadow}
+            shadow={0}
             adaptive={false}
             intro={false}
             interactive={isMorphExpanded}

@@ -23,7 +23,7 @@ import {
   normalizeAcademyProfileApiResponse,
   type VisitorPeriod,
 } from "@/api/academy";
-import { cn } from "@/lib/utils";
+import { Switchbar } from "@/components/ui/switchbar";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
@@ -433,26 +433,13 @@ const AcademyHomePage = () => {
             </CardHeader>
             <CardContent className="space-y-5">
               <div className="flex items-center justify-between gap-3">
-                <div className="inline-flex items-center rounded-2xl border border-border bg-muted/40 p-1">
-                  {visitorPeriodTabs.map((tab) => {
-                    const isActive = visitorPeriod === tab.value;
-                    return (
-                      <button
-                        key={tab.value}
-                        type="button"
-                        onClick={() => setVisitorPeriod(tab.value)}
-                        className={cn(
-                          "rounded-xl px-3 py-1.5 text-xs transition-colors",
-                          isActive
-                            ? "bg-background font-semibold text-foreground shadow-sm"
-                            : "text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                <Switchbar
+                  placement="inline"
+                  label="Visitor period"
+                  options={visitorPeriodTabs}
+                  value={visitorPeriod}
+                  onValueChange={(period: VisitorPeriod) => setVisitorPeriod(period)}
+                />
                 {visitorLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                 ) : null}

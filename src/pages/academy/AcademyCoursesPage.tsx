@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { motion } from "framer-motion";
+import { Switchbar } from "@/components/ui/switchbar";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -322,82 +321,28 @@ const AcademyCoursesPage = () => {
     <DashboardLayout>
       <div className="space-y-6 md:px-6 lg:px-8">
         <div className="flex flex-row items-center gap-2 sm:gap-4">
-          <div className="flex min-w-0 flex-1 justify-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <motion.div
-              layout
-              transition={{
-                type: "spring",
-                stiffness: 500,
-                damping: 40,
-                mass: 1,
-              }}
-              className="relative inline-flex h-12 w-max min-w-0 max-w-full flex-nowrap items-stretch justify-center gap-1 bg-white dark:bg-[#242424]/80 backdrop-blur-xl border border-gray-200 dark:border-gray-800 rounded-3xl p-1 shadow-sm"
-            >
-              {(
-                [
-                  {
-                    value: "all" as const,
-                    label: `All (${courses.length})`,
-                  },
-                  {
-                    value: "free" as const,
-                    label: `Free (${freeCourses.length})`,
-                  },
-                  {
-                    value: "paid" as const,
-                    label: `Paid (${paidCourses.length})`,
-                  },
-                ] as const
-              ).map((tab) => {
-                const isActive = priceFilter === tab.value;
-                const pillRadius = "rounded-3xl";
-                return (
-                  <motion.button
-                    key={tab.value}
-                    type="button"
-                    layout
-                    onClick={() =>
-                      setSearchParams(
-                        (prev) => {
-                          const next = new URLSearchParams(prev);
-                          if (tab.value === "all") next.delete("price");
-                          else next.set("price", tab.value);
-                          return next;
-                        },
-                        { replace: true },
-                      )
-                    }
-                    className={cn(
-                      "relative inline-flex h-full min-h-0 shrink-0 items-center justify-center px-3 text-sm transition-colors duration-200 outline-none sm:px-6",
-                      pillRadius,
-                      isActive
-                        ? "text-sky-950 dark:text-gray-100 font-bold"
-                        : "text-gray-500 dark:text-gray-400 font-medium hover:text-gray-700 dark:hover:text-gray-200",
-                    )}
-                  >
-                    {isActive && (
-                      <motion.div
-                        layoutId="academy-courses-price-pill"
-                        className={cn(
-                          "absolute inset-0 bg-sky-100 dark:bg-gray-700",
-                          pillRadius,
-                        )}
-                        transition={{
-                          type: "spring",
-                          stiffness: 500,
-                          damping: 40,
-                          mass: 1,
-                        }}
-                      />
-                    )}
-                    <span className="relative z-10 whitespace-nowrap">
-                      {tab.label}
-                    </span>
-                  </motion.button>
-                );
-              })}
-            </motion.div>
-          </div>
+          <Switchbar
+            placement="inline"
+            className="flex-1"
+            label="Course price"
+            value={priceFilter}
+            options={[
+              { value: "all", label: `All (${courses.length})` },
+              { value: "free", label: `Free (${freeCourses.length})` },
+              { value: "paid", label: `Paid (${paidCourses.length})` },
+            ]}
+            onValueChange={(nextValue) =>
+              setSearchParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev);
+                  if (nextValue === "all") next.delete("price");
+                  else next.set("price", nextValue);
+                  return next;
+                },
+                { replace: true },
+              )
+            }
+          />
           <div className="relative flex shrink-0">
             <Button
               onClick={() => navigate("/academy/courses/add")}

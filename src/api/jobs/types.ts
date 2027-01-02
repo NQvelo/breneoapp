@@ -183,7 +183,11 @@ export interface JobFilters {
   jobTypes: string[];
   isRemote: boolean;
   datePosted?: string; // Add date_posted filter
-  skills: string[]; // User interests/skills from test results
+  skills: string[];
+  skillsMatch?: "any" | "all";
+  salaryCurrency?: string;
+  salaryPeriod?: "hour" | "day" | "week" | "month" | "year" | "unknown";
+  hasSalary?: boolean;
   salaryMin?: number; // Minimum salary
   salaryMax?: number; // Maximum salary
   salaryByAgreement?: boolean; // "By agreement" checkbox
@@ -196,12 +200,10 @@ export interface JobFilters {
   locationCountry?: string[];
   /** GET /api/search `role_category` — exact OR per value */
   roleCategory?: string[];
-  /** GET /api/search `recent=true` — fetched in last 24h */
-  recent?: boolean;
 }
 
 /** Matches GET /api/search `sort` enum */
-export type JobSearchSort = "newest" | "oldest" | "recently_fetched";
+export type JobSearchSort = "relevance" | "date" | "salary_desc" | "salary_asc";
 
 // Job search parameters (GET /api/search)
 export interface JobSearchParams {
@@ -209,12 +211,9 @@ export interface JobSearchParams {
   filters: JobFilters;
   page?: number;
   pageSize?: number;
-  /** Passed through to /api/search as `sort` (default newest in service) */
+  /** Passed through to /api/search as `sort` (default date in service) */
   sort?: JobSearchSort;
-  /**
-   * Direct title filter string; if set, backend uses this for NLP title search
-   * and ignores `query` for that path.
-   */
+  /** Comma-separated job title keywords. */
   titleFilter?: string;
 }
 

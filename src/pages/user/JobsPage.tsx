@@ -1,33 +1,23 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { jobsSearchTerm, jobsViewFromLocation } from "@/components/jobs/jobsView";
+import JobsContent from "./JobSearchResultsPage";
+import { useLocation, useSearchParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { useJobsMobileNav } from "@/components/layout/jobsMobileNavContext";
 import { DashboardProfileWelcome } from "@/components/home/DashboardProfileWelcome";
-import { CompanyLogo } from "@/components/jobs/CompanyLogo";
+import { JobList, JobListHeading, JobListSkeleton } from "@/components/jobs/JobList";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { RadialProgress } from "@/components/ui/radial-progress";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNeedsProfileForMatching } from "@/hooks/useNeedsProfileForMatching";
+import { useMySavedApplications } from "@/hooks/useMyApplications";
 import {
-  MY_APPLICATIONS_QUERY_KEY,
-  useMySavedApplications,
-} from "@/hooks/useMyApplications";
-import { toggleSavedJob } from "@/api/jobs/jobApplicationsApi";
-import { cn } from "@/lib/utils";
-import {
-  Bookmark,
   AlertCircle,
   Filter,
   ChevronLeft,
   ChevronRight,
   Briefcase,
   Users,
-  MapPin,
-  Search,
   PiggyBank,
   TrendingUp,
   UtensilsCrossed,
@@ -68,17 +58,11 @@ import {
   Utensils,
   Hammer,
   Paintbrush,
-  SlidersHorizontal,
   Loader2,
 } from "@/components/icons";
-import { toast } from "sonner";
-import { JobFilterModal } from "@/components/jobs/JobFilterModal";
-import { JobListingMetaBadges } from "@/components/jobs/JobListingMetaBadges";
-import { CompanyNameLink } from "@/components/jobs/CompanyNameLink";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { JobSearchPreferenceChips } from "@/components/jobs/JobSearchPreferenceChips";
 import type { JobDetail } from "@/api/jobs/types";
-import type { ApiJobMatch } from "@/api/jobs/jobMatchesApi";
+import { matchToJobListItem, searchRecommendedJobs, type JobListItem } from "@/components/jobs/jobListItem";
 import { matchJobAsShownOnJobPost } from "@/utils/displayedJobMatch";
 import { useUserSkillsForMatch } from "@/hooks/useUserSkillsForMatch";
 import { useUserExperienceForMatch } from "@/hooks/useUserExperienceForMatch";
@@ -88,65 +72,18 @@ import {
   useJobMatchList,
 } from "@/hooks/useBackendJobMatches";
 import { takeTopExperienceScoredJobs } from "@/utils/topExperienceJobs";
-import { useMobile } from "@/hooks/use-mobile";
-import apiClient from "@/api/auth/apiClient";
 import { API_ENDPOINTS } from "@/api/auth/endpoints";
-import { filterHardSkills } from "@/utils/skillTestUtils";
 import { jobService, JobFilters, ApiJob } from "@/api/jobs";
 // Removed filterTechJobs and filterATSJobs imports - displaying all jobs without filtering
-import { getMatchQualityLabel } from "@/utils/jobMatchUtils";
 import { formatJobSalaryDisplay } from "@/utils/jobSalaryFormat";
 import {
   resolveJobEmploymentType,
   resolveJobWorkArrangement,
 } from "@/utils/jobEmploymentDisplay";
 
-// Updated Job interface for the new API
-interface Job {
-  id: string;
-  title: string;
-  company: string;
-  company_name?: string;
-  location: string;
-  url: string;
-  company_logo?: string;
-  is_saved: boolean;
-  salary?: string;
-  employment_type?: string;
-  work_arrangement?: string;
-  benefits?: string;
-  matchPercentage?: number;
+interface Job extends JobListItem {
   experiencePercent?: number | null;
 }
-
-const matchToJobsPageCard = (match: ApiJobMatch, savedJobIds: string[]): Job => {
-  const company = match.company?.trim() || "Unknown Company";
-  const logo = match.company_logo?.trim() || undefined;
-  const workMode =
-    match.work_mode && match.work_mode.toLowerCase() !== "unknown"
-      ? match.work_mode
-      : match.workplace_type;
-  const card = {
-    title: match.title,
-    salary: match.salary,
-    employment_type: match.employment_type,
-    work_mode: workMode,
-  };
-  return {
-    id: String(match.id),
-    title: match.title?.trim() || "Untitled Position",
-    company,
-    company_name: company,
-    location: match.location?.trim() || "Location not specified",
-    url: "",
-    company_logo: logo,
-    is_saved: savedJobIds.includes(String(match.id)),
-    salary: formatJobSalaryDisplay(card),
-    employment_type: resolveJobEmploymentType(card),
-    work_arrangement: resolveJobWorkArrangement(card),
-    matchPercentage: match.match_percent,
-  };
-};
 
 // Skill icon mapping - maps skill names to appropriate icons
 const getSkillIcon = (
@@ -457,14 +394,14 @@ const fetchInternshipJobs = async (
 
     const response = await jobService.fetchActiveJobs({
       query: "",
+      titleFilter: "intern,internship",
       filters: {
         country: undefined,
         countries: [], // No country filtering
         jobTypes: ["INTERN"], // Client-side employment type filter after fetch
         isRemote: false,
         datePosted: "week",
-        // GET /api/search `title` — keyword OR on job title (intern / internship)
-        skills: ["intern", "internship"],
+        skills: [],
         salaryMin: undefined,
         salaryMax: undefined,
         salaryByAgreement: undefined,
@@ -675,10 +612,6 @@ const fetchRemoteJobs = async (
   }
 };
 
-// Session storage keys
-const JOBS_FILTERS_STORAGE_KEY = "jobsFilters";
-const COURSES_FILTERS_STORAGE_KEY = "coursesFilters";
-
 // Short-lived paint cache only. The jobs query always refetches so closed
 // listings are not kept after they stop being available.
 const LATEST_JOBS_CACHE_KEY = "jobsPage_latestJobs";
@@ -757,49 +690,54 @@ const setCachedLatestJobs = (data: {
   }
 };
 
-// Helper functions for session storage
-const saveFiltersToSession = (
-  key: string,
-  filters: unknown,
-  search: string,
-) => {
-  try {
-    sessionStorage.setItem(key, JSON.stringify({ filters, search }));
-  } catch (error) {
-    console.error("Error saving filters to session storage:", error);
-  }
-};
-
-const loadFiltersFromSession = (
-  key: string,
-): { filters: unknown; search: string } | null => {
-  try {
-    const stored = sessionStorage.getItem(key);
-    if (stored) {
-      return JSON.parse(stored);
-    }
-  } catch (error) {
-    console.error("Error loading filters from session storage:", error);
-  }
-  return null;
-};
-
 const JobsPage = () => {
   const { user } = useAuth();
-  const { showProfileWelcome, isCheckingProfile } = useNeedsProfileForMatching(
-    user?.id,
-  );
-  const { t } = useLanguage();
-  const isMobile = useMobile();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [isFilterModalOpen, setFilterModalOpen] = useState(false);
+  const location = useLocation();
+  const view = jobsViewFromLocation(location);
+  const sectionRef = React.useRef<HTMLElement>(null);
+  const previousView = React.useRef(view);
 
-  // State for user's top skills from test results (for filters and match)
-  const [userTopSkills, setUserTopSkills] = useState<string[]>([]);
-  const [loadingSkills, setLoadingSkills] = useState(true);
-  const skillsInitializedRef = React.useRef(false);
+  React.useLayoutEffect(() => {
+    if (previousView.current !== view) {
+      // Scroll the container, preserving the space above the toolbar for the header.
+      sectionRef.current?.closest("[data-dashboard-main]")?.scrollTo({ top: 0 });
+      window.scrollTo({ top: 0 });
+      previousView.current = view;
+    }
+  }, [view]);
+
+  const { t } = useLanguage();
+  const { showProfileWelcome, isCheckingProfile } = useNeedsProfileForMatching(
+    view === "recommended" ? user?.id : undefined,
+  );
+
+  return (
+    <DashboardLayout>
+      <section
+        ref={sectionRef}
+        data-jobs-page=""
+        aria-label={view === "all" ? t.jobs.allJobsTab : t.jobs.recommendedTab}
+      >
+        <JobsContent activeView={view}>
+          {showProfileWelcome ? (
+            <DashboardProfileWelcome />
+          ) : isCheckingProfile ? (
+            <Skeleton className="h-72 w-full rounded-3xl" />
+          ) : (
+            <RecommendedJobsSection />
+          )}
+        </JobsContent>
+      </section>
+    </DashboardLayout>
+  );
+};
+
+const RecommendedJobsSection = () => {
+  const { user } = useAuth();
+  const { t } = useLanguage();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const recommendedSearch = jobsSearchTerm("recommended", searchParams);
 
   // Same skills as the job post page, so internship and remote cards still score locally.
   const { userSkills: userSkillsForMatch } = useUserSkillsForMatch(user?.id);
@@ -827,212 +765,11 @@ const JobsPage = () => {
   const [hasMoreRemoteJobs, setHasMoreRemoteJobs] = useState(false);
   const [isLoadingMoreRemote, setIsLoadingMoreRemote] = useState(false);
 
-  // Helper function to update URL with current filters (used for redirecting to search results)
-  const updateUrlWithFilters = useCallback(
-    (filters: JobFilters, search: string, pageNum: number) => {
-      const params = new URLSearchParams();
-
-      if (search) {
-        params.set("search", search);
-      }
-      if (filters.countries.length > 0) {
-        params.set("countries", filters.countries.join(","));
-      }
-      if (filters.skills.length > 0) {
-        params.set("skills", filters.skills.join(","));
-      }
-      if (filters.jobTypes.length > 0) {
-        params.set("jobTypes", filters.jobTypes.join(","));
-      }
-      if (filters.isRemote) {
-        params.set("isRemote", "true");
-      }
-      if (filters.datePosted && filters.datePosted !== "all") {
-        params.set("datePosted", filters.datePosted);
-      }
-      // Don't add country param to URL - use countries array instead
-      // Country is kept in state for backward compatibility but not in URL
-      if (pageNum > 1) {
-        params.set("page", String(pageNum));
-      }
-
-      // Update URL without page reload
-      setSearchParams(params, { replace: true });
-
-      // Save to session storage
-      saveFiltersToSession(JOBS_FILTERS_STORAGE_KEY, filters, search);
-    },
-    [setSearchParams],
-  );
-
-  // Initialize filters - always start with cleared filters
-  const [activeFilters, setActiveFilters] = useState<JobFilters>(() => {
-    // Always return cleared filters - no country, no filters
-    return {
-      country: "Georgia", // Keep for internal state but not used for filtering
-      countries: [], // No country filter
-      jobTypes: [], // No job type filter
-      isRemote: false, // No remote filter
-      datePosted: undefined, // No date filter
-      skills: [], // No skill filter (will be populated from userTopSkills for job fetching)
-      salaryMin: undefined, // No salary min filter
-      salaryMax: undefined, // No salary max filter
-      salaryByAgreement: false, // No salary by agreement filter
-      roleCategory: [],
-      seniority: [],
-    };
-  });
-
-  const [searchTerm, setSearchTerm] = useState(() => {
-    const urlSearch = searchParams.get("search");
-    if (urlSearch) return urlSearch;
-
-    const sessionData = loadFiltersFromSession(JOBS_FILTERS_STORAGE_KEY);
-    if (sessionData && sessionData.search) {
-      return sessionData.search as string;
-    }
-
-    return "";
-  });
-
-  // Note: Filters and search are only used for redirecting to search results page
-  // The jobs displayed here are filtered by user's top skills from skill test
-
-  const [tempFilters, setTempFilters] = useState<JobFilters>(activeFilters);
-
-  // Sync tempFilters with activeFilters when modal opens to reflect current search bar location
-  useEffect(() => {
-    if (isFilterModalOpen) {
-      setTempFilters(activeFilters);
-    }
-  }, [isFilterModalOpen, activeFilters]);
-
-  // If URL has filter/search params, redirect to job search page so jobs are filtered by URL
-  useEffect(() => {
-    const hasFilterParams =
-      searchParams.get("search") ||
-      searchParams.get("countries") ||
-      searchParams.get("country") ||
-      searchParams.get("skills") ||
-      searchParams.get("jobTypes") ||
-      searchParams.get("isRemote") ||
-      searchParams.get("datePosted") ||
-      searchParams.get("page") ||
-      searchParams.get("salaryMin") ||
-      searchParams.get("salaryMax") ||
-      searchParams.get("salaryByAgreement") ||
-      searchParams.get("roleCategory") ||
-      searchParams.get("seniority");
-
-    if (hasFilterParams) {
-      const params = new URLSearchParams(searchParams);
-      // Normalize: use "page" (ensure page=1 if missing when other params exist)
-      if (!params.get("page") && params.toString()) {
-        params.set("page", "1");
-      }
-      navigate(`/jobs/search?${params.toString()}`, { replace: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Only run once on mount
-
-  // Fetch user's top skills from test results
-  useEffect(() => {
-    const fetchUserSkills = async () => {
-      if (!user) {
-        setLoadingSkills(false);
-        return;
-      }
-
-      try {
-        setLoadingSkills(true);
-
-        // Try to fetch from API first (skill test results)
-        try {
-          const response = await apiClient.get(
-            `/api/skilltest/results/?user=${user.id}`,
-          );
-          if (
-            response.data &&
-            Array.isArray(response.data) &&
-            response.data.length > 0
-          ) {
-            const result = response.data[0];
-            const skillsJson = result.skills_json;
-
-            // Extract only tech skills for the Interests/Skills filter (not soft skills)
-            const techSkills = Object.keys(skillsJson.tech || {});
-
-            setUserTopSkills(techSkills);
-            setLoadingSkills(false);
-            return;
-          }
-        } catch (apiError) {
-          console.error("Error fetching skill test results:", apiError);
-        }
-      } catch (error) {
-        console.error("Error fetching user skills:", error);
-        // Set empty skills array so jobs can still be fetched
-        setUserTopSkills([]);
-      } finally {
-        setLoadingSkills(false);
-      }
-    };
-
-    fetchUserSkills();
-  }, [user]);
-
-  // Reset initialization flag when user changes
-  useEffect(() => {
-    skillsInitializedRef.current = false;
-  }, [user?.id]);
-
-  // Auto-populate default filters with user's top skills when they're loaded (only once per user)
-  useEffect(() => {
-    // Only populate on initial load when skills are loaded and haven't been initialized yet
-    if (
-      !loadingSkills &&
-      userTopSkills.length > 0 &&
-      !skillsInitializedRef.current
-    ) {
-      setActiveFilters((prev) => ({
-        ...prev,
-        skills: [...userTopSkills], // Set all skills as default
-      }));
-      setTempFilters((prev) => ({
-        ...prev,
-        skills: [...userTopSkills], // Sync tempFilters too
-      }));
-      skillsInitializedRef.current = true; // Mark as initialized
-    }
-  }, [loadingSkills, userTopSkills, user?.id]);
-
-  // Removed location detection - we don't filter by country
-
   const { data: savedApplications = [] } = useMySavedApplications(!!user);
   const savedJobs = useMemo(
     () => savedApplications.map((item) => String(item.job_id ?? item.jobId ?? "")),
     [savedApplications],
   );
-
-  // Get hard skills from activeFilters (filter section) for filtering latest jobs
-  const filterHardSkillsList = useMemo(() => {
-    // Filter to only hard skills from the skills selected in the filter section
-    return filterHardSkills(activeFilters.skills || []);
-  }, [activeFilters.skills]);
-
-  // Create filters key for query (same as JobSearchResultsPage)
-  const filtersKey = useMemo(() => {
-    return JSON.stringify({
-      countries: activeFilters.countries.sort(),
-      skills: activeFilters.skills.sort(),
-      jobTypes: activeFilters.jobTypes.sort(),
-      isRemote: activeFilters.isRemote,
-      datePosted: activeFilters.datePosted,
-      salaryMin: activeFilters.salaryMin,
-      salaryMax: activeFilters.salaryMax,
-      salaryByAgreement: activeFilters.salaryByAgreement,
-    });
-  }, [activeFilters]);
 
   // Fetch latest regular jobs: no filters, display latest 9 by date
   const {
@@ -1215,89 +952,6 @@ const JobsPage = () => {
     setIsLoadingMoreRemote(true);
     setRemoteJobsPage((prev) => prev + 1);
   }, []);
-
-  const goToSearchResults = useCallback(
-    (filters: JobFilters, search: string) => {
-      const params = new URLSearchParams();
-      const trimmed = search.trim();
-      if (trimmed) {
-        params.set("search", trimmed);
-      }
-      if (filters.countries.length > 0) {
-        params.set("countries", filters.countries.join(","));
-      }
-      if (filters.skills.length > 0) {
-        params.set("skills", filters.skills.join(","));
-      }
-      if (filters.jobTypes.length > 0) {
-        params.set("jobTypes", filters.jobTypes.join(","));
-      }
-      if (filters.isRemote) {
-        params.set("isRemote", "true");
-      }
-      if (filters.datePosted) {
-        params.set("datePosted", filters.datePosted);
-      }
-      if (filters.salaryMin !== undefined) {
-        params.set("salaryMin", String(filters.salaryMin));
-      }
-      if (filters.salaryMax !== undefined) {
-        params.set("salaryMax", String(filters.salaryMax));
-      }
-      if (filters.salaryByAgreement) {
-        params.set("salaryByAgreement", "true");
-      }
-      if (filters.roleCategory && filters.roleCategory.length > 0) {
-        params.set("roleCategory", filters.roleCategory.join(","));
-      }
-      if (filters.seniority && filters.seniority.length > 0) {
-        params.set("seniority", filters.seniority.join(","));
-      }
-
-      navigate(`/jobs/search?${params.toString()}`);
-    },
-    [navigate],
-  );
-
-  // Immediate search (when user presses Enter or clicks Search button)
-  const handleSearch = useCallback(() => {
-    goToSearchResults(activeFilters, searchTerm);
-  }, [searchTerm, activeFilters, goToSearchResults]);
-
-  // Note: Search and filter changes don't affect the displayed jobs here
-  // They only redirect to the search results page when user clicks search button
-
-  // Handle search term change
-  const handleSearchTermChange = (value: string) => {
-    setSearchTerm(value);
-    jobsNav?.setSearchTerm(value);
-  };
-
-  // Handle key press for search (Enter) - immediate search
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      handleSearch();
-    }
-  };
-
-  const saveJobMutation = useMutation({
-    mutationFn: async (job: Job) => {
-      if (!user) throw new Error("User not logged in");
-      if (!job.id) throw new Error("Job ID is required");
-
-      return toggleSavedJob(String(job.id), job.is_saved);
-    },
-    onSuccess: (_, variables) => {
-      void queryClient.invalidateQueries({ queryKey: MY_APPLICATIONS_QUERY_KEY });
-      toast.success(variables.is_saved ? "Job Unsaved" : "Job Saved");
-    },
-    onError: (error: Error) => {
-      console.error("Error saving job:", error);
-      const errorMessage =
-        error instanceof Error ? error.message : "Failed to save job";
-      toast.error(errorMessage);
-    },
-  });
 
   // Shared transformer: ApiJob[] -> Job[] (used for both latest and top matched)
   const transformApiJobsToJobList = React.useCallback(
@@ -1709,9 +1363,9 @@ const JobsPage = () => {
         return true;
       })
       .sort((a, b) => b.match_percent - a.match_percent)
-      .slice(0, 3);
-    return ranked.map((match) => matchToJobsPageCard(match, saved));
-  }, [georgiaMatches.data, worldwideMatches.data, savedJobs]);
+      .map((match) => matchToJobListItem(match, saved));
+    return searchRecommendedJobs(ranked, recommendedSearch).slice(0, 3);
+  }, [georgiaMatches.data, worldwideMatches.data, savedJobs, recommendedSearch]);
 
   // Transform internship jobs separately - same transformation logic as regular jobs
   const transformedInternshipJobs = React.useMemo(() => {
@@ -2171,11 +1825,11 @@ const JobsPage = () => {
 
   const remoteJobs = useMemo(() => {
     return takeTopExperienceScoredJobs(
-      transformedRemoteJobs,
+      searchRecommendedJobs(transformedRemoteJobs, recommendedSearch),
       3,
       hasWorkExperience,
     );
-  }, [transformedRemoteJobs, hasWorkExperience]);
+  }, [transformedRemoteJobs, hasWorkExperience, recommendedSearch]);
   const remoteJobMatches = useJobMatchByIds(remoteJobs.map((job) => job.id));
 
   // Debug logging
@@ -2234,394 +1888,83 @@ const JobsPage = () => {
     isLoadingMoreRemote,
   ]);
 
-  const patchFilters = (patch: Partial<JobFilters>) => {
-    const next = { ...activeFilters, ...patch };
-    setActiveFilters(next);
-    setTempFilters(next);
-  };
-
-  const jobsNav = useJobsMobileNav();
-
-  useEffect(() => {
-    if (searchTerm && jobsNav) {
-      jobsNav.setSearchTerm(searchTerm);
-    }
-    // Sync initial search term into mobile morphing bar on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const openFilters = useCallback(() => {
-    setTempFilters(activeFilters);
-    setFilterModalOpen(true);
-  }, [activeFilters]);
-
-  const registerNavPageHandlers = jobsNav?.registerPageHandlers;
-
-  useEffect(() => {
-    if (!registerNavPageHandlers) return;
-    return registerNavPageHandlers({
-      onSearch: (term) => goToSearchResults(activeFilters, term),
-      onOpenFilters: openFilters,
-    });
-  }, [registerNavPageHandlers, activeFilters, goToSearchResults, openFilters]);
-
-  const handleApplyFilters = () => {
-    setActiveFilters(tempFilters);
-    setFilterModalOpen(false);
-    if (isMobile) {
-      goToSearchResults(tempFilters, jobsNav?.searchTerm ?? searchTerm);
-    }
-  };
-
-  const handleClearFilters = () => {
-    const clearedFilters: JobFilters = {
-      country: "Georgia",
-      countries: [],
-      jobTypes: [],
-      isRemote: false,
-      datePosted: undefined,
-      skills: [],
-      salaryMin: undefined,
-      salaryMax: undefined,
-      salaryByAgreement: false,
-      roleCategory: [],
-      seniority: [],
-    };
-    setTempFilters(clearedFilters);
-    setActiveFilters(clearedFilters);
-    setFilterModalOpen(false);
-    // Just clear filters in UI, don't redirect since we're showing latest jobs
-  };
-
-  if (isCheckingProfile || showProfileWelcome) {
-    return (
-      <DashboardLayout containMainScroll={!showProfileWelcome}>
-        {showProfileWelcome ? (
-          <DashboardProfileWelcome />
-        ) : (
-          <div className="mx-auto max-w-6xl space-y-4 px-4 py-8">
-            <Skeleton className="h-8 w-56" />
-            <Skeleton className="h-72 w-full rounded-3xl" />
-          </div>
-        )}
-      </DashboardLayout>
-    );
-  }
-
   return (
-    <DashboardLayout>
-      <div className="max-w-7xl mx-auto py-6 pb-44 px-2 sm:px-6 lg:px-8 md:pb-6">
-        {/* Modern Search Bar */}
-        <div className="mb-8 relative max-w-7xl mx-auto hidden md:block">
-          <div className="flex items-center bg-white dark:bg-[#242424] rounded-3xl pl-3 md:pl-4 pr-2 md:pr-2.5 py-2.5 md:py-3 overflow-visible min-h-[3rem]">
-            <Briefcase
-              className="h-5 w-5 text-breneo-accent dark:text-breneo-blue flex-shrink-0 mr-2"
-              strokeWidth={2}
-            />
-
-            <Input
-              placeholder={t.jobs.searchPlaceholder}
-              value={searchTerm}
-              onChange={(e) => handleSearchTermChange(e.target.value)}
-              onKeyDown={handleKeyDown}
-              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 px-0 placeholder:text-gray-400 dark:placeholder:text-gray-500 text-sm text-gray-900 dark:text-gray-100 flex-1 min-w-0 bg-transparent h-auto py-0"
-            />
-
-            {isMobile && (
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={openFilters}
-                className="h-10 w-10 flex-shrink-0 bg-gray-100 dark:bg-gray-700 border-0 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-md ml-2 relative"
-                aria-label={t.jobs.filters}
-              >
-                <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />
-              </Button>
-            )}
-
-            <Button
-              variant="default"
-              size="icon"
-              onClick={handleSearch}
-              className="h-10 w-10 flex-shrink-0 bg-breneo-blue hover:bg-breneo-blue/90 rounded-md ml-2"
-              aria-label={t.jobs.search}
-            >
-              <Search className="h-5 w-5 text-white" />
-            </Button>
-          </div>
-
-          <JobSearchPreferenceChips
-            jobTypes={activeFilters.jobTypes}
-            isRemote={activeFilters.isRemote}
-            countries={activeFilters.countries}
-            roleCategory={activeFilters.roleCategory ?? []}
-            seniority={activeFilters.seniority ?? []}
-            salaryMin={activeFilters.salaryMin}
-            salaryMax={activeFilters.salaryMax}
-            salaryByAgreement={activeFilters.salaryByAgreement}
-            onJobTypesChange={(jobTypes) => patchFilters({ jobTypes })}
-            onRemoteChange={(isRemote) => patchFilters({ isRemote })}
-            onCountriesChange={(countries) => patchFilters({ countries })}
-            onRoleCategoryChange={(roleCategory) =>
-              patchFilters({ roleCategory })
-            }
-            onSeniorityChange={(seniority) => patchFilters({ seniority })}
-            onSalaryChange={(salaryMin, salaryMax, salaryByAgreement) =>
-              patchFilters({ salaryMin, salaryMax, salaryByAgreement })
-            }
-          />
+    <>
+      {(internshipError || remoteError || error) && (
+        <div className="bg-red-50 text-red-700 p-4 rounded-md flex items-center gap-3 mb-6">
+          <AlertCircle className="h-5 w-5" />
+          <p>
+            <strong>Error:</strong>{" "}
+            {(error as Error)?.message ||
+              (internshipError as Error)?.message ||
+              (remoteError as Error)?.message}
+          </p>
         </div>
+      )}
 
-        {(internshipError || remoteError || error) && (
-          <div className="bg-red-50 text-red-700 p-4 rounded-md flex items-center gap-3 mb-6">
-            <AlertCircle className="h-5 w-5" />
-            <p>
-              <strong>Error:</strong>{" "}
-              {(error as Error)?.message ||
-                (internshipError as Error)?.message ||
-                (remoteError as Error)?.message}
-            </p>
-          </div>
-        )}
-
-        {/* Top Matched Jobs Section */}
-        {!topMatchesLoading && topMatchedJobs.length > 0 && (
-          <section className="mb-10">
-            <div className="flex items-center gap-3 mb-4">
-              <h2 className="text-lg font-bold">Top Matched Jobs</h2>
-            </div>
-            <div className="flex items-stretch gap-4 md:flex-wrap max-md:flex-nowrap max-md:overflow-x-auto max-md:pb-4 max-md:scrollbar-hide max-md:snap-x max-md:snap-mandatory max-md:-mx-2 max-md:px-2 max-md:[&>*]:h-[300px]">
-              {topMatchedJobs.map((job) => (
-                <Card
-                  key={job.id}
-                  className="group flex h-full max-md:h-[300px] w-[calc((100%-2rem)/3)] min-w-[280px] snap-start flex-shrink-0 flex-col self-stretch transition-all duration-200 overflow-hidden rounded-3xl cursor-pointer hover:shadow-soft"
-                  onClick={() => {
-                    if (!job.id || String(job.id).trim() === "") return;
-                    const encodedId = encodeURIComponent(String(job.id));
-                    navigate(`/jobs/${encodedId}`);
-                  }}
-                >
-                  <CardContent className="flex h-full flex-1 flex-col px-5 pt-5 pb-4">
-                    <div className="flex min-h-0 flex-1 flex-col">
-                      <div className="flex items-start gap-3 mb-3 min-h-10">
-                        <CompanyLogo
-                          src={job.company_logo}
-                          companyName={job.company_name || job.company}
-                          className="h-10 w-10"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-semibold text-sm truncate">
-                            <CompanyNameLink
-                              name={job.company_name || job.company}
-                              className="font-semibold text-sm"
-                            />
-                          </h3>
-                          <p className="mt-0.5 text-xs text-gray-500 truncate">
-                            {job.location}
-                          </p>
-                        </div>
-                      </div>
-                      <h4 className="font-bold text-base mb-2 line-clamp-2 leading-6 min-h-[3rem]">
-                        {job.title}
-                      </h4>
-                      <div className="min-h-[1.75rem] max-md:min-h-[4.5rem]">
-                        <JobListingMetaBadges
-                          employmentType={job.employment_type}
-                          workArrangement={job.work_arrangement}
-                          salary={job.salary}
-                        />
-                      </div>
-                    </div>
-                    <div className="mt-auto flex shrink-0 items-center justify-between gap-4 pt-7">
-                      <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <RadialProgress
-                          value={job.matchPercentage ?? 0}
-                          size={44}
-                          strokeWidth={5}
-                          showLabel={false}
-                          percentageTextSize="sm"
-                          className="shrink-0 text-breneo-blue"
-                        />
-                        <span className="line-clamp-2 text-xs font-semibold text-gray-700 dark:text-gray-100">
-                          {getMatchQualityLabel(job.matchPercentage)}
-                        </span>
-                      </div>
-                      <Button
-                        variant="secondary"
-                        size="icon"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          saveJobMutation.mutate(job);
-                        }}
-                        aria-label={job.is_saved ? "Unsave job" : "Save job"}
-                        className={cn(
-                          "h-10 w-10 shrink-0 bg-[#E6E7EB] hover:bg-[#E6E7EB]/90 dark:bg-[#3A3A3A] dark:hover:bg-[#4A4A4A]",
-                          job.is_saved
-                            ? "text-breneo-blue bg-breneo-blue/10 hover:bg-breneo-blue/15 dark:bg-breneo-blue/20 dark:hover:bg-breneo-blue/30"
-                            : "text-black dark:text-white",
-                        )}
-                      >
-                        <Bookmark
-                          className={cn(
-                            "h-4 w-4 transition-colors",
-                            job.is_saved
-                              ? "text-breneo-blue fill-breneo-blue animate-heart-pop"
-                              : "text-black dark:text-white",
-                          )}
-                        />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {topMatchesLoading && (
-          <section className="mb-10">
-            <div className="flex items-center gap-3 mb-4">
-              <h2 className="text-lg font-bold">Top Matched Jobs</h2>
-            </div>
-            <div className="flex items-stretch gap-4 md:flex-wrap max-md:flex-nowrap max-md:overflow-x-auto max-md:pb-4 max-md:scrollbar-hide max-md:snap-x max-md:snap-mandatory max-md:-mx-2 max-md:px-2 max-md:[&>*]:h-[300px]">
-              {[...Array(3)].map((_, i) => (
-                <Card
-                  key={i}
-                  className="h-full max-md:h-[300px] w-[calc((100%-2rem)/3)] min-w-[280px] snap-start flex-shrink-0"
-                >
-                  <CardContent className="p-4">
-                    <div className="animate-pulse">
-                      <div className="h-4 bg-gray-200 rounded w-1/4 mb-2"></div>
-                      <div className="h-6 bg-gray-200 rounded w-1/2 mb-4"></div>
-                      <div className="h-4 bg-gray-200 rounded w-full"></div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Remote Jobs Section */}
-        {!isLoadingRemote && remoteJobs.length > 0 && (
-          <section className="mt-10">
-            <div className="flex items-center gap-3 mb-4">
-              <Globe className="h-6 w-6 text-breneo-blue" />
-              <h2 className="text-lg font-bold">Remote Jobs</h2>
-            </div>
-
-            <div className="flex items-stretch gap-4 md:flex-wrap max-md:flex-nowrap max-md:overflow-x-auto max-md:pb-4 max-md:scrollbar-hide max-md:snap-x max-md:snap-mandatory max-md:-mx-2 max-md:px-2 max-md:[&>*]:h-[300px]">
-              {remoteJobs.map((job) => (
-                <Card
-                  key={job.id}
-                  className="group flex h-full max-md:h-[300px] w-[calc((100%-2rem)/3)] min-w-[280px] snap-start flex-shrink-0 flex-col self-stretch transition-all duration-200 overflow-hidden rounded-3xl cursor-pointer hover:shadow-soft"
-                  onClick={() => {
-                    if (!job.id || String(job.id).trim() === "") return;
-                    const encodedId = encodeURIComponent(String(job.id));
-                    navigate(`/jobs/${encodedId}`);
-                  }}
-                >
-                  <CardContent className="flex h-full flex-1 flex-col px-5 pt-5 pb-4">
-                    <div className="flex min-h-0 flex-1 flex-col">
-                      {/* Company Logo and Info */}
-                      <div className="flex items-start gap-3 mb-3 min-h-10">
-                        <CompanyLogo
-                          src={job.company_logo}
-                          companyName={job.company_name || job.company}
-                          className="h-10 w-10 rounded-full"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-semibold text-sm truncate">
-                            <CompanyNameLink
-                              name={job.company_name || job.company}
-                              className="font-semibold text-sm"
-                            />
-                          </h3>
-                          <p className="mt-0.5 text-xs text-gray-500 truncate">
-                            {job.location}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Job Title */}
-                      <h4 className="font-bold text-base mb-2 line-clamp-2 leading-6 min-h-[3rem]">
-                        {job.title}
-                      </h4>
-
-                      <div className="min-h-[1.75rem] max-md:min-h-[4.5rem]">
-                        <JobListingMetaBadges
-                          employmentType={job.employment_type}
-                          workArrangement={job.work_arrangement}
-                          salary={job.salary}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Same match_percent as the job post and search. */}
-                    <div className="mt-auto flex shrink-0 items-center justify-between gap-4 pt-7">
-                      <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <RadialProgress
-                          value={
-                            matchPercentFor(remoteJobMatches.byId, job.id) ??
-                            job.matchPercentage ??
-                            0
-                          }
-                          size={44}
-                          strokeWidth={5}
-                          showLabel={false}
-                          percentageTextSize="sm"
-                          className="shrink-0 text-breneo-blue"
-                        />
-                        <span className="line-clamp-2 text-xs font-semibold text-gray-700">
-                          {getMatchQualityLabel(
-                            matchPercentFor(remoteJobMatches.byId, job.id) ??
-                              job.matchPercentage,
-                          )}
-                        </span>
-                      </div>
-                      <Button
-                        variant="secondary"
-                        size="icon"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          saveJobMutation.mutate(job);
-                        }}
-                        aria-label={job.is_saved ? "Unsave job" : "Save job"}
-                        className={cn(
-                          "h-10 w-10 shrink-0 bg-[#E6E7EB] hover:bg-[#E6E7EB]/90 dark:bg-[#3A3A3A] dark:hover:bg-[#4A4A4A]",
-                          job.is_saved
-                            ? "text-breneo-blue bg-breneo-blue/10 hover:bg-breneo-blue/15 dark:bg-breneo-blue/20 dark:hover:bg-breneo-blue/30"
-                            : "text-black dark:text-white",
-                        )}
-                      >
-                        <Bookmark
-                          className={cn(
-                            "h-4 w-4 transition-colors",
-                            job.is_saved
-                              ? "text-breneo-blue fill-breneo-blue animate-heart-pop"
-                              : "text-black dark:text-white",
-                          )}
-                        />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </section>
-        )}
+      <div className="mb-4 flex min-h-10 items-center">
+        <JobListHeading
+          title={t.jobs.recommendedJobs}
+          count={topMatchesLoading || (georgiaMatches.isError && worldwideMatches.isError)
+            ? undefined
+            : topMatchedJobs.length}
+        />
       </div>
+      {topMatchesLoading ? (
+        <JobListSkeleton count={3} />
+      ) : topMatchedJobs.length > 0 && (
+        <JobList jobs={topMatchedJobs} />
+      )}
 
-      <JobFilterModal
-        isOpen={isFilterModalOpen}
-        onClose={() => setFilterModalOpen(false)}
-        filters={tempFilters}
-        onFiltersChange={setTempFilters}
-        onApply={handleApplyFilters}
-        onClear={handleClearFilters}
-        userTopSkills={userTopSkills}
-      />
-    </DashboardLayout>
+      {!topMatchesLoading &&
+        topMatchedJobs.length === 0 &&
+        (!recommendedSearch || (!isLoadingRemote && remoteJobs.length === 0)) &&
+        (georgiaMatches.isSuccess ||
+          worldwideMatches.isSuccess ||
+          georgiaMatches.isError ||
+          worldwideMatches.isError) && (
+          <section
+            className="mb-10 rounded-3xl bg-white dark:bg-[#242424] px-6 py-8 text-center"
+            aria-live="polite"
+          >
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-breneo-blue/10 text-breneo-blue">
+              <Briefcase className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <h2 className="text-lg font-semibold text-foreground">
+              {georgiaMatches.isError || worldwideMatches.isError
+                ? t.jobs.topMatchesUnavailable
+                : recommendedSearch ? t.jobs.noJobs : t.jobs.topMatchesEmptyTitle}
+            </h2>
+            <p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground">
+              {recommendedSearch ? t.jobs.tryAdjustingFilters : t.jobs.topMatchesEmptyDescription}
+            </p>
+            <Button
+              type="button"
+              onClick={() => navigate({ search: searchParams.toString(), hash: "#all" })}
+              className="mt-5 rounded-xl bg-breneo-blue text-white hover:bg-breneo-blue/90"
+            >
+              {t.jobs.browseAllJobs}
+            </Button>
+          </section>
+        )}
+
+      {/* Remote Jobs Section */}
+      {!isLoadingRemote && remoteJobs.length > 0 && (
+        <section className="mt-10">
+          <div className="flex items-center gap-3 mb-4">
+            <Globe className="h-6 w-6 text-breneo-blue" />
+            <h2 className="text-lg font-bold">Remote Jobs</h2>
+          </div>
+
+          <JobList
+            jobs={remoteJobs.map((job) => ({
+              ...job,
+              matchPercentage: matchPercentFor(remoteJobMatches.byId, job.id) ?? job.matchPercentage,
+            }))}
+          />
+        </section>
+      )}
+    </>
   );
 };
 

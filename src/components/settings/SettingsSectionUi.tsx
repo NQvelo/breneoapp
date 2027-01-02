@@ -1,6 +1,5 @@
 import React from "react";
-import { SegmentedControl } from "glisse";
-import { useTheme } from "next-themes";
+import { Switchbar } from "@/components/ui/switchbar";
 import {
   Card,
   CardContent,
@@ -214,29 +213,18 @@ export function SettingsSegmentedRow<T extends string>({
   options,
   onChange,
 }: SettingsSegmentedRowProps<T>) {
-  const { resolvedTheme } = useTheme();
   return (
-    <div className="breneo-segmented-row flex flex-col gap-3 rounded-2xl bg-gray-50/90 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between dark:bg-white/5">
+    <div className="flex flex-col gap-3 rounded-2xl bg-gray-50/90 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between dark:bg-white/5">
       <Label className="shrink-0 text-sm font-semibold text-foreground">
         {label}
       </Label>
-      <SegmentedControl
-        aria-label={label}
-        className="breneo-segmented"
-        data-theme={resolvedTheme === "dark" ? "dark" : "light"}
+      <Switchbar
+        placement="inline"
+        className="flex sm:justify-end"
+        label={label}
         value={value}
-        onValueChange={(next) => onChange(next as T)}
-        items={options.map((option) => ({
-          value: option.value,
-          label: option.icon ? (
-            <span className="inline-flex items-center gap-1.5">
-              {option.icon}
-              {option.label}
-            </span>
-          ) : (
-            option.label
-          ),
-        }))}
+        options={options}
+        onValueChange={onChange}
       />
     </div>
   );

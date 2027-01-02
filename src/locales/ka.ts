@@ -341,6 +341,13 @@ export const ka = {
   },
   // Jobs
   jobs: {
+    recommendedTab: "რეკომენდებული",
+    recommendedJobs: "რეკომენდებული ვაკანსიები",
+    allJobsTab: "ყველა ვაკანსია",
+    topMatchesEmptyTitle: "შენთვის შესაფერისი რეკომენდაციები ჯერ არ არის",
+    topMatchesEmptyDescription: "შეგიძლია დაათვალიერო აქტიური ვაკანსიები, მაშინაც კი, თუ ისინი შენს პროფილს სრულად არ შეესაბამება.",
+    topMatchesUnavailable: "რეკომენდაციები დროებით მიუწვდომელია",
+    browseAllJobs: "ყველა ვაკანსიის ნახვა",
     title: "ვაკანსიები",
     noJobs: "ვაკანსიები არ მოიძებნა",
     apply: "განაცხადი",

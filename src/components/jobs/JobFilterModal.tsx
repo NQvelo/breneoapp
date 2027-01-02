@@ -1101,7 +1101,7 @@ export const JobFilterModal: React.FC<JobFilterModalProps> = ({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-xl max-h-[90vh] flex flex-col bg-background backdrop-blur-none text-left">
         <DialogHeader className="flex-shrink-0">
-          <DialogTitle>Filter Jobs</DialogTitle>
+          <DialogTitle>{t.jobs.filters}</DialogTitle>
         </DialogHeader>
         <div className="py-4 overflow-y-auto flex-1 min-h-0">
           <FilterForm

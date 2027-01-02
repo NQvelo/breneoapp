@@ -45,3 +45,46 @@ describe("jobMatchesApi skill matching", () => {
     );
   });
 });
+
+describe("job search filters", () => {
+  it("keeps job skills separate and preserves the server order and zero scores", async () => {
+    const data = [{ id: 1, match_percent: 0 }, { id: 2, match_percent: 90 }];
+    getMock.mockResolvedValueOnce({ data });
+    const result = await fetchMyJobMatchSearch({
+      skills: ["React"],
+      jobSkills: ["C++", "C#"],
+      skillsMatch: "all",
+      jobSeniorities: ["mid", "senior"],
+      workModes: ["remote", "hybrid"],
+      cities: ["თბილისი"],
+      companies: ["Data & AI"],
+      roleCategories: ["backend"],
+      salaryMin: 0,
+      salaryMax: 5000,
+      salaryCurrency: "GEL",
+      salaryPeriod: "month",
+      datePosted: "day",
+      sort: "salary_desc",
+    });
+
+    expect(getMock).toHaveBeenLastCalledWith("/api/me/job-matches/search/", {
+      params: expect.objectContaining({
+        skills: "React",
+        job_skills: "C++,C#",
+        skills_match: "all",
+        job_seniority: "mid,senior",
+        work_mode: "remote,hybrid",
+        city: "თბილისი",
+        company: "Data & AI",
+        role_category: "backend",
+        salary_min: 0,
+        salary_max: 5000,
+        salary_currency: "GEL",
+        salary_period: "month",
+        date_posted: "24h",
+        sort: "salary_desc",
+      }),
+    });
+    expect(result).toEqual(data);
+  });
+});

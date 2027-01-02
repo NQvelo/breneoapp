@@ -637,6 +637,7 @@ uniform vec4 uReach;
 uniform vec2 uSlant;
 uniform vec4 uShell;
 uniform vec4 uPill;
+uniform float uOpaque;
 uniform vec4 uRest;
 uniform vec4 uDrop;
 uniform float uInkRow;
@@ -665,6 +666,11 @@ vec4 inkAt(vec2 b, float row) {
 }
 
 vec3 behind(vec2 q, float bare) {
+  // A lifted opaque lens still refracts its labels, but never samples the page.
+  if (uOpaque > 0.5) {
+    vec4 ink = inkAt(uGrid.xy + uGrid.zw * q, uReach.w) * bare;
+    return ink.rgb + uPill.rgb * (1.0 - ink.a);
+  }
   vec2 h = uHome + turn(uTurn, q);
   vec4 glass = printAt(h);
   vec3 page = vec3(0.0);
@@ -3197,6 +3203,7 @@ const createStage = () => {
       uSlant: [Math.cos(slant), Math.sin(slant)],
       uShell: [small ? mix(0.15, 0.4, coat.shade) : 0.1, small ? 0.1 * lift : 0, covers ? 1 : 0, coat.shade],
       uPill: [pill.r, pill.g, pill.b, pill.a],
+      uOpaque: Number(lens.settings().opaque),
       uRest: [rest, tint === 'auto' && !small ? 1 : 0, 2.2, vibrant ? 1 : 0],
       uDrop: control === 'slider' ? [0.14 * rest, 5, 1, 0] : [0, 1, 0, 0],
       uInkRow: filled ? 0.5 : 1,
@@ -5174,8 +5181,8 @@ const drawLens = (sheet, piece, lens, stage, scale, renewed) => {
   ];
   values.push(...glowOf(press));
   values.push(look.shine, look.refraction, light.value * 0.05, scale);
-  const { tint, vibrant } = lens.settings();
-  const sign = `${values.map(value => Math.round(value * 2000)).join()}|${tint}|${vibrant}`;
+  const { tint, vibrant, opaque } = lens.settings();
+  const sign = `${values.map(value => Math.round(value * 2000)).join()}|${tint}|${vibrant}|${opaque}`;
   if (!renewed && !fresh && sign === lens.sign) return;
   lens.sign = sign;
   stage.drawLens(sheet, piece, lens, scale);
@@ -6177,6 +6184,7 @@ export const GlassLens = ({
   height,
   inset = 0,
   tint = 'auto',
+  opaque = false,
   vibrant = false,
   onChange
 }) => {
@@ -6185,7 +6193,7 @@ export const GlassLens = ({
   const faceRef = useRef(null);
   const canvasRef = useRef(null);
   const filled = Children.toArray(children).length > 0;
-  const settings = { control, value, width, height, inset, tint, vibrant, filled, onChange };
+  const settings = { control, value, width, height, inset, tint, opaque, vibrant, filled, onChange };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 

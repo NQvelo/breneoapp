@@ -13,6 +13,7 @@ import {
   JobDetail,
   CompanyInfo,
 } from "./types";
+import { searchFiltersFromUI, searchParamsForApi } from "./jobSearchParams";
 import { georgianCityApiName } from "@/data/georgian-cities";
 import { JOB_AGGREGATOR_BASE_URL } from "@/api/auth/config";
 
@@ -195,77 +196,21 @@ const fetchJobsFromSearchAPI = async (
     filters,
     page = 1,
     pageSize = 20,
-    sort = "newest",
+    sort = "date",
   } = params;
 
   const searchParams = new URLSearchParams();
-
-  // Title: title_filter wins over query per API; title param = keyword OR chips
-  if (titleFilter && titleFilter.trim()) {
-    searchParams.set("title_filter", titleFilter.trim());
-  } else if (query && query.trim()) {
-    searchParams.set("query", query.trim());
+  const apiFilters = searchParamsForApi({
+    ...searchFiltersFromUI(filters),
+    query,
+    titles: titleFilter?.split(","),
+    sort,
+  });
+  for (const [key, value] of Object.entries(apiFilters)) {
+    if (value != null) searchParams.set(key, String(value));
   }
-
-  // Location: Georgian city ids stored in filters.countries → API `city` param
-  if (filters.countries.length > 0) {
-    const cityNames = filters.countries
-      .map((id) => georgianCityApiName(id))
-      .filter(Boolean);
-    if (cityNames.length > 0) {
-      searchParams.set("city", cityNames.join(","));
-      searchParams.set("location_country", "Georgia");
-    }
-  }
-  if (filters.skills.length > 0) {
-    searchParams.set("title", filters.skills.join(","));
-  }
-  if (filters.workMode && filters.workMode.length > 0) {
-    searchParams.set(
-      "work_mode",
-      filters.workMode.map((m) => m.toLowerCase()).join(",")
-    );
-  } else if (filters.isRemote) {
-    searchParams.set("work_mode", "remote");
-  }
-  if (filters.seniority && filters.seniority.length > 0) {
-    searchParams.set(
-      "seniority",
-      filters.seniority.map((s) => s.toLowerCase()).join(",")
-    );
-  }
-  if (filters.company && filters.company.length > 0) {
-    searchParams.set("company", filters.company.join(","));
-  }
-  if (filters.city && filters.city.length > 0) {
-    searchParams.set("city", filters.city.map((c) => c.trim()).filter(Boolean).join(","));
-  }
-  if (filters.locationCountry && filters.locationCountry.length > 0) {
-    searchParams.set(
-      "location_country",
-      filters.locationCountry.map((c) => c.trim()).filter(Boolean).join(",")
-    );
-  }
-  if (filters.roleCategory && filters.roleCategory.length > 0) {
-    searchParams.set(
-      "role_category",
-      filters.roleCategory.map((c) => c.trim()).filter(Boolean).join(",")
-    );
-  }
-  if (filters.recent === true) {
-    searchParams.set("recent", "true");
-  }
-
-  // date_posted
-  if (filters.datePosted && filters.datePosted !== "all") {
-    searchParams.set("date_posted", filters.datePosted);
-  }
-
-  // Pagination: page & num_pages (num_pages = page size)
   searchParams.set("page", String(page));
-  searchParams.set("num_pages", String(pageSize));
-
-  searchParams.set("sort", sort);
+  searchParams.set("num_pages", String(Math.min(pageSize, 100)));
 
   const url = `${JOB_SEARCH_API}?${searchParams.toString()}`;
   console.log("🔍 /api/search request:", url);
@@ -914,8 +859,6 @@ export const fetchActiveJobs = async (
   params: JobSearchParams
 ): Promise<JobApiResponse> => {
   try {
-    // Canonical /api/search: `query` = NLP title search only; `title` = keyword OR
-    // (from filters.skills) — do not merge skills into query.
     const query = params.query?.trim() ?? "";
 
     let apiResponse: BreneoApiResponse;

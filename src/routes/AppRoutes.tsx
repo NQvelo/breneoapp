@@ -31,9 +31,6 @@ const UserProfile = lazy(() => import("@/pages/user/ProfilePage"));
 const SavedPage = lazy(() => import("@/pages/user/SavedPage"));
 const UserSettings = lazy(() => import("@/pages/user/UserSettings"));
 const JobsPage = lazy(() => import("@/pages/user/JobsPage"));
-const JobSearchResultsPage = lazy(
-  () => import("@/pages/user/JobSearchResultsPage"),
-);
 const JobDetailPage = lazy(() => import("@/pages/user/JobDetailPage"));
 const CompanyPage = lazy(() => import("@/pages/user/CompanyPage"));
 const CoursesPage = lazy(() => import("@/pages/CoursesPage"));
@@ -279,7 +276,19 @@ export const AppRoutes = () => {
           },
           { path: "/skill-path", element: userOnly(<SkillPathPage />) },
           { path: "/jobs", element: userOnly(<JobsPage />) },
-          { path: "/jobs/search", element: userOnly(<JobSearchResultsPage />) },
+          {
+            path: "/jobs/search",
+            element: userOnly(
+              <Navigate
+                replace
+                to={{
+                  pathname: location.pathname.replace(/\/search\/?$/i, ""),
+                  search: location.search,
+                  hash: "#all",
+                }}
+              />,
+            ),
+          },
           {
             path: "/companies/:companyName",
             element: userOnly(<CompanyPage />),

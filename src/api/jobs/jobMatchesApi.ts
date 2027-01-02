@@ -1,4 +1,5 @@
 import apiClient from "@/api/auth/apiClient";
+import { joinList, searchParamsForApi, type SearchFilters } from "./jobSearchParams";
 
 /** One scored job from GET /api/me/job-matches/. */
 export interface ApiJobMatch {
@@ -36,49 +37,26 @@ export async function fetchMyJobMatches(
   return Array.isArray(data) ? data : [];
 }
 
-export interface JobMatchSearchParams {
-  query?: string;
+export interface JobMatchSearchParams extends SearchFilters {
+  /** Candidate skills are separate from the vacancy filter (jobSkills). */
   skills?: string[];
-  titles?: string[];
-  cities?: string[];
-  locationCountries?: string[];
-  workModes?: string[];
-  jobSeniorities?: string[];
-  roleCategories?: string[];
-  companies?: string[];
-  datePosted?: string;
   limit?: number;
 }
 
-function joinList(values: string[] | undefined): string | undefined {
-  const joined = (values ?? []).map((item) => item.trim()).filter(Boolean).join(",");
-  return joined || undefined;
-}
-
-/**
- * Ranked matches for the current search. The aggregator scores the filtered
- * candidate set and omits 0%. Highest match is first.
- */
 export async function fetchMyJobMatchSearch(
   params: JobMatchSearchParams,
 ): Promise<ApiJobMatch[]> {
-  const datePosted = params.datePosted && params.datePosted !== "all" ? params.datePosted : undefined;
+  const { skills, seniority, ...filters } = searchParamsForApi(params);
   const { data } = await apiClient.get<ApiJobMatch[]>("/api/me/job-matches/search/", {
     params: {
-      query: params.query?.trim() || undefined,
+      ...filters,
       skills: joinList(params.skills),
-      title: joinList(params.titles),
-      city: joinList(params.cities),
-      location_country: joinList(params.locationCountries),
-      work_mode: joinList(params.workModes),
-      job_seniority: joinList(params.jobSeniorities),
-      role_category: joinList(params.roleCategories),
-      company: joinList(params.companies),
-      date_posted: datePosted,
+      job_skills: skills,
+      job_seniority: seniority,
       limit: params.limit ?? 100,
     },
   });
-  return Array.isArray(data) ? data.filter((job) => job.match_percent > 0) : [];
+  return Array.isArray(data) ? data : [];
 }
 
 /** Score for one job. Same integer the list uses. */

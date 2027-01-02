@@ -6,37 +6,22 @@ import React, {
   useCallback,
 } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { jobsSearchLocation, jobsSearchTerm, type JobsView } from "@/components/jobs/jobsView";
+import { JobsToolbar } from "@/components/jobs/JobsToolbar";
 import { useJobsMobileNav } from "@/components/layout/jobsMobileNavContext";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { RadialProgress } from "@/components/ui/radial-progress";
-import { CompanyLogo } from "@/components/jobs/CompanyLogo";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { JobList, JobListHeading, JobListSkeleton } from "@/components/jobs/JobList";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserSkillsForMatch } from "@/hooks/useUserSkillsForMatch";
-import {
-  MY_APPLICATIONS_QUERY_KEY,
-  useMySavedApplications,
-} from "@/hooks/useMyApplications";
-import { toggleSavedJob } from "@/api/jobs/jobApplicationsApi";
+import { useMySavedApplications } from "@/hooks/useMyApplications";
 import { trackEvent } from "@/lib/analytics";
 import {
-  Search,
-  Bookmark,
-  MapPin,
-  Clock,
-  Briefcase,
-  Tag,
   ChevronDown,
   ChevronsUpDown,
-  SlidersHorizontal,
-  ExternalLink,
   X,
 } from "@/components/icons";
-import { toast } from "sonner";
 import { JobFilterModal } from "@/components/jobs/JobFilterModal";
 import { JobSortModal } from "@/components/jobs/JobSortModal";
 import {
@@ -45,18 +30,14 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { JobListingMetaBadges } from "@/components/jobs/JobListingMetaBadges";
-import { CompanyNameLink } from "@/components/jobs/CompanyNameLink";
-import {
-  JOB_ROLE_CATEGORIES,
-  JobSearchPreferenceChips,
-} from "@/components/jobs/JobSearchPreferenceChips";
+import { JOB_ROLE_CATEGORIES } from "@/components/jobs/JobSearchPreferenceChips";
 import { fetchMyJobMatchSearch } from "@/api/jobs/jobMatchesApi";
 import { useMobile } from "@/hooks/use-mobile";
-import { georgianCityApiName, georgianCityLabelById } from "@/data/georgian-cities";
+import { georgianCityLabelById } from "@/data/georgian-cities";
 import apiClient from "@/api/auth/apiClient";
 import { API_ENDPOINTS } from "@/api/auth/endpoints";
 import { JobFilters } from "@/api/jobs";
+import { searchFiltersFromUI } from "@/api/jobs/jobSearchParams";
 
 function filtersFromSearchParams(searchParams: URLSearchParams): JobFilters {
   const countriesParam = searchParams.get("countries");
@@ -71,7 +52,7 @@ function filtersFromSearchParams(searchParams: URLSearchParams): JobFilters {
   const seniorityParam = searchParams.get("seniority");
 
   return {
-    country: "Georgia",
+    country: "",
     countries: countriesParam ? countriesParam.split(",").filter(Boolean) : [],
     jobTypes: jobTypesParam ? jobTypesParam.split(",").filter(Boolean) : [],
     isRemote: isRemoteParam === "true",
@@ -90,56 +71,19 @@ import { useLanguage, useTranslation } from "@/contexts/LanguageContext";
 // Removed filterTechJobs and filterATSJobs imports - displaying all jobs without filtering
 import { cn } from "@/lib/utils";
 import { PLATFORM_FILTER_CHIP_CLASS } from "@/lib/chipStyles";
-import { getMatchQualityLabel } from "@/utils/jobMatchUtils";
-import {
-  extractJobSalaryMidpoint,
-  formatJobSalaryDisplay,
-  formatSalaryFilterLabel,
-} from "@/utils/jobSalaryFormat";
-import {
-  resolveJobEmploymentType,
-  resolveJobWorkArrangement,
-} from "@/utils/jobEmploymentDisplay";
+import { formatSalaryFilterLabel } from "@/utils/jobSalaryFormat";
+import { matchToJobListItem } from "@/components/jobs/jobListItem";
 
-interface Job {
-  id: string;
-  title: string;
-  company: string;
-  company_name?: string;
-  location: string;
-  url: string;
-  company_logo?: string;
-  is_saved: boolean;
-  salary?: string;
-  employment_type?: string;
-  work_arrangement?: string;
-  benefits?: string;
-  matchPercentage?: number;
-  datePosted?: string;
-  salaryAmount?: number | null;
-  jobSkills?: string[];
-}
-
-type ResultSort = "relevance" | "date" | "salary_high" | "salary_low";
-
-const RESULT_SORTS: ResultSort[] = [
-  "relevance",
-  "date",
-  "salary_high",
-  "salary_low",
-];
+const RESULT_SORTS = {
+  relevance: "relevance",
+  date: "date",
+  salary_high: "salary_desc",
+  salary_low: "salary_asc",
+} as const;
+type ResultSort = keyof typeof RESULT_SORTS;
 
 const POSTED_WITHIN = ["all", "month", "week", "3days", "day"] as const;
 type PostedWithin = (typeof POSTED_WITHIN)[number];
-
-function postedWithinMs(value: string | undefined): number | null {
-  if (!value || value === "all") return null;
-  if (value === "month") return 30 * 24 * 60 * 60 * 1000;
-  if (value === "week") return 7 * 24 * 60 * 60 * 1000;
-  if (value === "3days") return 3 * 24 * 60 * 60 * 1000;
-  if (value === "day" || value === "today") return 24 * 60 * 60 * 1000;
-  return null;
-}
 
 function ResultOptionMenu({
   label,
@@ -306,280 +250,32 @@ const generateMatchExplanation = (
   }
 };
 
-const JobSearchResultsPage = () => {
+type JobsContentProps = {
+  activeView: JobsView;
+  children: React.ReactNode;
+};
+
+function JobsContent({ activeView, children }: JobsContentProps) {
   const { user } = useAuth();
   const { userSkills, isLoadingUserSkills } = useUserSkillsForMatch(user?.id);
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const isMobile = useMobile();
-  const [isFilterModalOpen, setFilterModalOpen] = useState(false);
-  const [isSortModalOpen, setIsSortModalOpen] = useState(false);
-  const userTopSkills = userSkills;
-  const t = useTranslation();
-  const { language } = useLanguage();
   const jobsNav = useJobsMobileNav();
-
-  // Get search term and filters from URL
-  const searchTerm = searchParams.get("search") || "";
-  const page = parseInt(searchParams.get("page") || "1", 10);
-
-  const [activeFilters, setActiveFilters] = useState<JobFilters>(() =>
-    filtersFromSearchParams(searchParams),
-  );
-
-  const lastTrackedSearchRef = useRef<string>("");
-
-  // Debug log
-  useEffect(() => {
-    console.log("🔍 JobSearchResultsPage loaded:", {
-      searchTerm,
-      page,
-      searchParams: searchParams.toString(),
-      activeFilters,
-      userTopSkills,
-    });
-    console.log(
-      "🌐 Job search API: GET /api/me/job-matches/search/",
-    );
-  }, [searchTerm, page, searchParams, activeFilters, userTopSkills]);
-
-  useEffect(() => {
-    const key = searchParams.toString();
-    if (key === lastTrackedSearchRef.current) return;
-    lastTrackedSearchRef.current = key;
-    const filterCount =
-      activeFilters.countries.length +
-      activeFilters.skills.length +
-      activeFilters.jobTypes.length +
-      (activeFilters.isRemote ? 1 : 0) +
-      (activeFilters.datePosted ? 1 : 0) +
-      (activeFilters.roleCategory?.length ?? 0) +
-      (activeFilters.seniority?.length ?? 0) +
-      (activeFilters.workMode?.length ?? 0) +
-      (activeFilters.company?.length ?? 0) +
-      (activeFilters.locationCountry?.length ?? 0);
-    trackEvent("job_search_performed", {
-      has_query: Boolean(searchTerm.trim()),
-      query_length: searchTerm.trim().length,
-      filter_count: filterCount,
-      page,
-    });
-  }, [searchParams, searchTerm, activeFilters, page]);
-
+  const searchTerm = jobsSearchTerm(activeView, searchParams);
+  const activeFilters = useMemo(() => filtersFromSearchParams(searchParams), [searchParams]);
   const [draftSearch, setDraftSearch] = useState(searchTerm);
-  const [pendingFilters, setPendingFilters] = useState<JobFilters>(() =>
-    filtersFromSearchParams(searchParams),
-  );
-  const [tempFilters, setTempFilters] = useState<JobFilters>(activeFilters);
-
-  // Sync applied and pending filters when the URL changes
-  useEffect(() => {
-    const next = filtersFromSearchParams(searchParams);
-    setActiveFilters(next);
-    setPendingFilters(next);
-    setTempFilters(next);
-    setDraftSearch(searchParams.get("search") || "");
-  }, [searchParams]);
-
-  // Fetch saved jobs
-  const { data: savedApplications = [] } = useMySavedApplications(!!user);
-  const savedJobs = useMemo(
-    () => savedApplications.map((item) => String(item.job_id ?? item.jobId ?? "")),
-    [savedApplications],
-  );
-
-  const filtersKey = useMemo(
-    () =>
-      JSON.stringify({
-        countries: [...activeFilters.countries].sort(),
-        skills: [...activeFilters.skills].sort(),
-        jobTypes: [...activeFilters.jobTypes].sort(),
-        isRemote: activeFilters.isRemote,
-        datePosted: activeFilters.datePosted,
-        salaryMin: activeFilters.salaryMin,
-        salaryMax: activeFilters.salaryMax,
-        salaryByAgreement: activeFilters.salaryByAgreement,
-        roleCategory: [...(activeFilters.roleCategory ?? [])].sort(),
-        seniority: [...(activeFilters.seniority ?? [])].sort(),
-        workMode: [...(activeFilters.workMode ?? [])].sort(),
-        company: [...(activeFilters.company ?? [])].sort(),
-        locationCountry: [...(activeFilters.locationCountry ?? [])].sort(),
-      }),
-    [activeFilters],
-  );
-
-  const allInterestsSelected =
-    userTopSkills.length > 0 &&
-    activeFilters.skills.length > 0 &&
-    userTopSkills.every((skill) => activeFilters.skills.includes(skill)) &&
-    activeFilters.skills.length === userTopSkills.length;
-
-  const {
-    data: rankedMatches = [],
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey: ["job-match-search", user?.id, searchTerm, filtersKey, userSkills],
-    queryFn: () =>
-      fetchMyJobMatchSearch({
-        query: searchTerm,
-        skills: userSkills,
-        titles: allInterestsSelected ? [] : activeFilters.skills,
-        cities: activeFilters.countries
-          .map((id) => georgianCityApiName(id))
-          .filter(Boolean),
-        locationCountries:
-          activeFilters.countries.length > 0 ? ["Georgia"] : activeFilters.locationCountry,
-        workModes: activeFilters.isRemote
-          ? ["remote"]
-          : activeFilters.workMode,
-        jobSeniorities: activeFilters.seniority,
-        roleCategories: activeFilters.roleCategory,
-        companies: activeFilters.company,
-        datePosted: activeFilters.datePosted,
-        limit: 100,
-      }),
-    enabled: !!user && !isLoadingUserSkills,
-    staleTime: 15 * 60 * 1000,
-    retry: 1,
-  });
-
-  const transformedJobs: Job[] = useMemo(() => {
-    const saved = savedJobs ?? [];
-    return rankedMatches.map((match) => {
-      const company = match.company?.trim() || "Unknown Company";
-      const logo = match.company_logo?.trim() || undefined;
-      const workMode =
-        match.work_mode && match.work_mode.toLowerCase() !== "unknown"
-          ? match.work_mode
-          : match.workplace_type;
-      const card = {
-        title: match.title,
-        salary: match.salary,
-        employment_type: match.employment_type,
-        work_mode: workMode,
-      };
-      return {
-        id: String(match.id),
-        title: match.title?.trim() || "Untitled Position",
-        company,
-        company_name: company,
-        location: match.location?.trim() || "Location not specified",
-        url: "",
-        company_logo: logo,
-        is_saved: saved.includes(String(match.id)),
-        salary: formatJobSalaryDisplay(card),
-        salaryAmount: extractJobSalaryMidpoint(card),
-        employment_type: resolveJobEmploymentType(card),
-        work_arrangement: resolveJobWorkArrangement(card),
-        matchPercentage: match.match_percent,
-        datePosted: match.posted_at || undefined,
-        jobSkills: [],
-      };
-    });
-  }, [rankedMatches, savedJobs]);
-
-  const sortBy: ResultSort = RESULT_SORTS.includes(
-    searchParams.get("sortBy") as ResultSort,
-  )
-    ? (searchParams.get("sortBy") as ResultSort)
-    : "relevance";
-
-  const postedWithin: PostedWithin =
-    activeFilters.datePosted === "today"
-      ? "day"
-      : POSTED_WITHIN.includes(activeFilters.datePosted as PostedWithin)
-        ? (activeFilters.datePosted as PostedWithin)
-        : "all";
-
-  // Backend match % orders the loaded results. 0% stays off the list.
-  const regularJobs = useMemo(() => {
-    const windowMs = postedWithinMs(activeFilters.datePosted);
-    const now = Date.now();
-    const visible =
-      windowMs == null
-        ? transformedJobs
-        : transformedJobs.filter((job) => {
-            const postedAt = Date.parse(job.datePosted || "");
-            if (!Number.isFinite(postedAt)) return true;
-            return now - postedAt <= windowMs;
-          });
-
-    const sorted = visible.filter((job) => {
-      if ((job.matchPercentage ?? 0) <= 0) return false;
-      if (activeFilters.jobTypes.length > 0) {
-        const label = (job.employment_type || "").toLowerCase();
-        const matchesType = activeFilters.jobTypes.some((type) =>
-          label.includes(type.toLowerCase()),
-        );
-        if (!matchesType) return false;
-      }
-      const hasSalaryFilter =
-        activeFilters.salaryMin != null ||
-        activeFilters.salaryMax != null ||
-        activeFilters.salaryByAgreement;
-      if (!hasSalaryFilter) return true;
-      if (job.salaryAmount == null) return !!activeFilters.salaryByAgreement;
-      if (
-        activeFilters.salaryMin != null &&
-        job.salaryAmount < activeFilters.salaryMin
-      ) {
-        return false;
-      }
-      if (
-        activeFilters.salaryMax != null &&
-        job.salaryAmount > activeFilters.salaryMax
-      ) {
-        return false;
-      }
-      return true;
-    });
-    if (sortBy === "date") {
-      sorted.sort(
-        (a, b) =>
-          (Date.parse(b.datePosted || "") || 0) -
-          (Date.parse(a.datePosted || "") || 0),
-      );
-    } else if (sortBy === "salary_high" || sortBy === "salary_low") {
-      const direction = sortBy === "salary_high" ? -1 : 1;
-      sorted.sort((a, b) => {
-        if (a.salaryAmount == null && b.salaryAmount == null) return 0;
-        if (a.salaryAmount == null) return 1;
-        if (b.salaryAmount == null) return -1;
-        return (a.salaryAmount - b.salaryAmount) * direction;
-      });
-    } else {
-      sorted.sort(
-        (a, b) => (b.matchPercentage ?? -1) - (a.matchPercentage ?? -1),
-      );
-    }
-    return sorted;
-  }, [transformedJobs, sortBy, activeFilters]);
-
-  // Save job mutation
-  const saveJobMutation = useMutation({
-    mutationFn: async (job: Job) => {
-      if (!user) throw new Error("User not logged in");
-      if (!job.id) throw new Error("Job ID is required");
-
-      return toggleSavedJob(String(job.id), job.is_saved);
-    },
-    onSuccess: (_, variables) => {
-      void queryClient.invalidateQueries({ queryKey: MY_APPLICATIONS_QUERY_KEY });
-      toast.success(variables.is_saved ? "Job Unsaved" : "Job Saved");
-    },
-    onError: (error: Error) => {
-      console.error("Error saving job:", error);
-      const errorMessage =
-        error instanceof Error ? error.message : "Failed to save job";
-      toast.error(errorMessage);
-    },
-  });
+  const currentSearch = isMobile ? jobsNav?.searchTerm ?? draftSearch : draftSearch;
+  // The filter dialog targets All Jobs. Never submit a Recommended draft to that API.
+  const filterSearch = activeView === "all" ? currentSearch.trim() : jobsSearchTerm("all", searchParams);
+  const [isFilterModalOpen, setFilterModalOpen] = useState(false);
+  const [tempFilters, setTempFilters] = useState(activeFilters);
 
   const updateUrlWithFilters = useCallback(
     (filters: JobFilters, search: string, pageNum: number) => {
       const params = new URLSearchParams();
+      const recommendedSearch = jobsSearchTerm("recommended", searchParams);
+      if (recommendedSearch) params.set("recommendedSearch", recommendedSearch);
       if (search) params.set("search", search);
       params.set("page", String(pageNum)); // Always include page (1-based, matches API)
       if (filters.countries.length > 0) {
@@ -616,10 +312,180 @@ const JobSearchResultsPage = () => {
       if (sortByParam && sortByParam !== "relevance") {
         params.set("sortBy", sortByParam);
       }
-      setSearchParams(params, { replace: true });
+      navigate({ search: params.toString(), hash: "#all" }, { replace: activeView === "all" });
     },
-    [setSearchParams, searchParams],
+    [navigate, searchParams, activeView],
   );
+
+  const openFilters = useCallback(() => {
+    setTempFilters(activeFilters);
+    setFilterModalOpen(true);
+  }, [activeFilters]);
+
+  const setNavSearchTerm = jobsNav?.setSearchTerm;
+  const registerNavPageHandlers = jobsNav?.registerPageHandlers;
+
+  React.useLayoutEffect(() => {
+    setDraftSearch(searchTerm);
+    setNavSearchTerm?.(searchTerm);
+  }, [activeView, searchTerm, setNavSearchTerm]);
+
+  const submitSearch = useCallback((term: string) => {
+    setDraftSearch(term.trim());
+    setNavSearchTerm?.(term.trim());
+    navigate(jobsSearchLocation(activeView, searchParams, term), { replace: true });
+  }, [activeView, navigate, searchParams, setNavSearchTerm]);
+
+  React.useLayoutEffect(() => {
+    return registerNavPageHandlers?.({
+      onSearch: submitSearch,
+      onOpenFilters: openFilters,
+    });
+  }, [registerNavPageHandlers, submitSearch, openFilters]);
+
+  const handleApplyFilters = () => {
+    setFilterModalOpen(false);
+    updateUrlWithFilters(tempFilters, filterSearch, 1);
+  };
+
+  const handleClearFilters = () => {
+    updateUrlWithFilters(filtersFromSearchParams(new URLSearchParams()), filterSearch, 1);
+    setFilterModalOpen(false);
+  };
+
+  const hasActiveFilters = Object.values(activeFilters).some((value) =>
+    Array.isArray(value) ? value.length > 0 : value === 0 || Boolean(value),
+  );
+
+  return (
+    <div className="max-w-7xl mx-auto py-6 pb-44 px-2 sm:px-6 lg:px-8 md:pb-6">
+      <JobsToolbar
+        activeView={activeView}
+        search={draftSearch}
+        onSearchChange={setDraftSearch}
+        onSearch={() => submitSearch(draftSearch)}
+        onOpenFilters={openFilters}
+        hasActiveFilters={hasActiveFilters}
+      />
+      {activeView === "all" ? (
+        <AllJobsSection
+          activeFilters={activeFilters}
+          updateUrlWithFilters={updateUrlWithFilters}
+          userSkills={userSkills}
+          isLoadingUserSkills={isLoadingUserSkills}
+        />
+      ) : children}
+      <JobFilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setFilterModalOpen(false)}
+        filters={tempFilters}
+        onFiltersChange={setTempFilters}
+        onApply={handleApplyFilters}
+        onClear={handleClearFilters}
+        userTopSkills={userSkills}
+      />
+    </div>
+  );
+}
+
+type AllJobsSectionProps = {
+  activeFilters: JobFilters;
+  updateUrlWithFilters: (filters: JobFilters, search: string, page: number) => void;
+  userSkills: string[];
+  isLoadingUserSkills: boolean;
+};
+
+const AllJobsSection = ({
+  activeFilters, updateUrlWithFilters, userSkills, isLoadingUserSkills,
+}: AllJobsSectionProps) => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [isSortModalOpen, setIsSortModalOpen] = useState(false);
+  const t = useTranslation();
+  const { language } = useLanguage();
+
+  // Get search term and filters from URL
+  const searchTerm = jobsSearchTerm("all", searchParams);
+  const page = parseInt(searchParams.get("page") || "1", 10);
+
+  const lastTrackedSearchRef = useRef<string>("");
+
+  useEffect(() => {
+    const key = searchParams.toString();
+    if (key === lastTrackedSearchRef.current) return;
+    lastTrackedSearchRef.current = key;
+    const filterCount =
+      activeFilters.countries.length +
+      activeFilters.skills.length +
+      activeFilters.jobTypes.length +
+      (activeFilters.isRemote ? 1 : 0) +
+      (activeFilters.datePosted ? 1 : 0) +
+      (activeFilters.roleCategory?.length ?? 0) +
+      (activeFilters.seniority?.length ?? 0) +
+      (activeFilters.workMode?.length ?? 0) +
+      (activeFilters.company?.length ?? 0) +
+      (activeFilters.locationCountry?.length ?? 0);
+    trackEvent("job_search_performed", {
+      has_query: Boolean(searchTerm.trim()),
+      query_length: searchTerm.trim().length,
+      filter_count: filterCount,
+      page,
+    });
+  }, [searchParams, searchTerm, activeFilters, page]);
+
+  // Fetch saved jobs
+  const { data: savedApplications = [] } = useMySavedApplications(!!user);
+  const savedJobs = useMemo(
+    () => savedApplications.map((item) => String(item.job_id ?? item.jobId ?? "")),
+    [savedApplications],
+  );
+
+  const requestedSort = searchParams.get("sortBy");
+  const sortBy: ResultSort =
+    requestedSort && Object.prototype.hasOwnProperty.call(RESULT_SORTS, requestedSort)
+      ? (requestedSort as ResultSort)
+      : "relevance";
+
+  const matchSearch = {
+    ...searchFiltersFromUI(activeFilters),
+    query: searchTerm,
+    skills: userSkills,
+    sort: RESULT_SORTS[sortBy],
+    limit: 100,
+  };
+  const {
+    data: rankedMatches = [],
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ["job-match-search", user?.id, matchSearch],
+    queryFn: () => fetchMyJobMatchSearch(matchSearch),
+    enabled: !!user && !isLoadingUserSkills,
+    staleTime: 15 * 60 * 1000,
+    retry: 1,
+  });
+
+  const transformedJobs = useMemo(
+    () => rankedMatches.map((match) => matchToJobListItem(match, savedJobs)),
+    [rankedMatches, savedJobs],
+  );
+
+  const postedWithin: PostedWithin =
+    activeFilters.datePosted === "today"
+      ? "day"
+      : POSTED_WITHIN.includes(activeFilters.datePosted as PostedWithin)
+        ? (activeFilters.datePosted as PostedWithin)
+        : "all";
+
+  // Employment type is the only filter the search API does not support.
+  const regularJobs = useMemo(() => {
+    if (!activeFilters.jobTypes.length) return transformedJobs;
+    return transformedJobs.filter((job) => {
+      const label = (job.employment_type || "").toLowerCase();
+      return activeFilters.jobTypes.some((type) => label.includes(type.toLowerCase()));
+    });
+  }, [transformedJobs, activeFilters.jobTypes]);
 
   const handleApplySort = (nextSortBy: string, nextPostedWithin: string) => {
     const params = new URLSearchParams(searchParams);
@@ -628,11 +494,7 @@ const JobSearchResultsPage = () => {
     if (nextPostedWithin === "all") params.delete("datePosted");
     else params.set("datePosted", nextPostedWithin);
     params.set("page", "1");
-    setSearchParams(params, { replace: true });
-    setActiveFilters((current) => ({
-      ...current,
-      datePosted: nextPostedWithin === "all" ? undefined : nextPostedWithin,
-    }));
+    navigate({ search: params.toString(), hash: "#all" }, { replace: true });
   };
 
   const isSortActive = sortBy !== "relevance" || postedWithin !== "all";
@@ -651,70 +513,6 @@ const JobSearchResultsPage = () => {
     { id: "day", label: t.jobs.postedPast24Hours },
   ];
 
-  const submitSearch = useCallback(
-    (filters: JobFilters, search: string) => {
-      setPendingFilters(filters);
-      updateUrlWithFilters(filters, search, 1);
-    },
-    [updateUrlWithFilters],
-  );
-
-  const handleSearch = () => {
-    submitSearch(pendingFilters, draftSearch);
-  };
-
-  const patchPendingFilters = (patch: Partial<JobFilters>) => {
-    setPendingFilters((current) => ({ ...current, ...patch }));
-  };
-
-  const openFilters = useCallback(() => {
-    setTempFilters(pendingFilters);
-    setFilterModalOpen(true);
-  }, [pendingFilters]);
-
-  const setNavSearchTerm = jobsNav?.setSearchTerm;
-  const registerNavPageHandlers = jobsNav?.registerPageHandlers;
-
-  useEffect(() => {
-    setNavSearchTerm?.(searchTerm);
-  }, [setNavSearchTerm, searchTerm]);
-
-  useEffect(() => {
-    if (!registerNavPageHandlers) return;
-    return registerNavPageHandlers({
-      onSearch: (term) => {
-        setDraftSearch(term);
-        submitSearch(pendingFilters, term);
-      },
-      onOpenFilters: openFilters,
-    });
-  }, [registerNavPageHandlers, pendingFilters, submitSearch, openFilters]);
-
-  const handleApplyFilters = () => {
-    setFilterModalOpen(false);
-    submitSearch(tempFilters, jobsNav?.searchTerm ?? draftSearch);
-  };
-
-  const handleClearFilters = () => {
-    const clearedFilters: JobFilters = {
-      country: "Georgia",
-      countries: [],
-      jobTypes: [],
-      isRemote: false,
-      datePosted: undefined,
-      skills: [],
-      salaryMin: undefined,
-      salaryMax: undefined,
-      salaryByAgreement: false,
-      roleCategory: [],
-      seniority: [],
-    };
-    setTempFilters(clearedFilters);
-    setPendingFilters(clearedFilters);
-    updateUrlWithFilters(clearedFilters, draftSearch, 1);
-    setFilterModalOpen(false);
-  };
-
   // Handle removing a skill filter
   const handleRemoveSkill = useCallback(
     (skillToRemove: string) => {
@@ -722,8 +520,6 @@ const JobSearchResultsPage = () => {
         ...activeFilters,
         skills: activeFilters.skills.filter((skill) => skill !== skillToRemove),
       };
-      setActiveFilters(newFilters);
-      setTempFilters(newFilters);
       updateUrlWithFilters(newFilters, searchTerm, 1);
     },
     [activeFilters, searchTerm, updateUrlWithFilters],
@@ -738,8 +534,6 @@ const JobSearchResultsPage = () => {
           (code) => code !== countryCodeToRemove,
         ),
       };
-      setActiveFilters(newFilters);
-      setTempFilters(newFilters);
       updateUrlWithFilters(newFilters, searchTerm, 1);
     },
     [activeFilters, searchTerm, updateUrlWithFilters],
@@ -755,8 +549,6 @@ const JobSearchResultsPage = () => {
         ...activeFilters,
         jobTypes: newJobTypes,
       };
-      setActiveFilters(newFilters);
-      setTempFilters(newFilters);
       updateUrlWithFilters(newFilters, searchTerm, 1);
     },
     [activeFilters, searchTerm, updateUrlWithFilters],
@@ -768,8 +560,6 @@ const JobSearchResultsPage = () => {
       ...activeFilters,
       isRemote: false,
     };
-    setActiveFilters(newFilters);
-    setTempFilters(newFilters);
     updateUrlWithFilters(newFilters, searchTerm, 1);
   }, [activeFilters, searchTerm, updateUrlWithFilters]);
 
@@ -807,8 +597,6 @@ const JobSearchResultsPage = () => {
               (id) => id !== categoryId,
             ),
           };
-          setActiveFilters(newFilters);
-          setTempFilters(newFilters);
           updateUrlWithFilters(newFilters, searchTerm, 1);
         },
         ariaLabel: `Remove ${label} filter`,
@@ -828,8 +616,6 @@ const JobSearchResultsPage = () => {
               (id) => id !== levelId,
             ),
           };
-          setActiveFilters(newFilters);
-          setTempFilters(newFilters);
           updateUrlWithFilters(newFilters, searchTerm, 1);
         },
         ariaLabel: `Remove ${label} filter`,
@@ -885,8 +671,6 @@ const JobSearchResultsPage = () => {
             salaryMin: undefined,
             salaryMax: undefined,
           };
-          setActiveFilters(newFilters);
-          setTempFilters(newFilters);
           updateUrlWithFilters(newFilters, searchTerm, 1);
         },
         ariaLabel: "Remove Salary filter",
@@ -903,8 +687,6 @@ const JobSearchResultsPage = () => {
             ...activeFilters,
             salaryByAgreement: false,
           };
-          setActiveFilters(newFilters);
-          setTempFilters(newFilters);
           updateUrlWithFilters(newFilters, searchTerm, 1);
         },
         ariaLabel: "Remove Salary By Agreement filter",
@@ -1013,399 +795,106 @@ const JobSearchResultsPage = () => {
     };
   }, [allFilters]);
   return (
-    <DashboardLayout>
-      <div className="max-w-7xl mx-auto py-6 px-2 sm:px-6 lg:px-8">
-        <div className="mb-4 flex items-center justify-between gap-2 md:hidden">
-          <span className="min-w-0 whitespace-nowrap text-sm font-medium text-gray-700 dark:text-gray-300">
-            {regularJobs.length > 0
-              ? `${regularJobs.length} ${t.jobs.vacancies}`
-              : `${transformedJobs.length} ${t.jobs.vacancies}`}
-          </span>
-          <button
-            type="button"
-            onClick={() => setIsSortModalOpen(true)}
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-[14px] px-4 py-2.5 text-sm font-medium transition-colors",
-              isSortActive
-                ? "bg-breneo-blue/10 text-breneo-blue"
-                : "bg-white text-gray-700 hover:bg-gray-50 dark:bg-[#3A3A3A] dark:text-gray-200 dark:hover:bg-[#444]",
-            )}
-          >
-            <ChevronsUpDown className="h-4 w-4 shrink-0" />
-            <span>{t.jobs.sort}</span>
-          </button>
-        </div>
-        {/* Search Bar */}
-        <div className="mb-8 relative max-w-7xl mx-auto hidden md:block">
-          <div className="flex items-center bg-white dark:bg-[#242424] rounded-3xl pl-3 md:pl-4 pr-2 md:pr-2.5 py-2.5 md:py-3 overflow-visible min-h-[3rem]">
-            <Briefcase
-              className="h-5 w-5 text-breneo-accent dark:text-breneo-blue flex-shrink-0 mr-2"
-              strokeWidth={2}
-            />
-
-            <Input
-              type="text"
-              placeholder={t.jobs.searchPlaceholder}
-              value={draftSearch}
-              onChange={(e) => setDraftSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleSearch();
-              }}
-              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 px-0 placeholder:text-gray-400 dark:placeholder:text-gray-500 text-sm text-gray-900 dark:text-gray-100 flex-1 min-w-0 bg-transparent h-auto py-0"
-            />
-
-            {isMobile && (
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={openFilters}
-                className="h-10 w-10 flex-shrink-0 bg-gray-100 dark:bg-gray-700 border-0 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-md ml-2 relative"
-                aria-label={t.jobs.filters}
-              >
-                <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />
-              </Button>
-            )}
-
-            <Button
-              variant="default"
-              size="icon"
-              onClick={handleSearch}
-              className="h-10 w-10 flex-shrink-0 bg-breneo-blue hover:bg-breneo-blue/90 rounded-md ml-2"
-              aria-label={t.jobs.search}
-            >
-              <Search className="h-5 w-5 text-white" />
-            </Button>
-          </div>
-
-        </div>
-
-        <div className="mb-4 hidden flex-col gap-2 md:mx-auto md:flex md:max-w-7xl">
-          <JobSearchPreferenceChips
-            className="mt-0 min-w-0 flex-1 flex-nowrap gap-1.5"
-            jobTypes={pendingFilters.jobTypes}
-            isRemote={pendingFilters.isRemote}
-            countries={pendingFilters.countries}
-            roleCategory={pendingFilters.roleCategory ?? []}
-            seniority={pendingFilters.seniority ?? []}
-            salaryMin={pendingFilters.salaryMin}
-            salaryMax={pendingFilters.salaryMax}
-            salaryByAgreement={pendingFilters.salaryByAgreement}
-            onJobTypesChange={(jobTypes) => patchPendingFilters({ jobTypes })}
-            onRemoteChange={(isRemote) => patchPendingFilters({ isRemote })}
-            onCountriesChange={(countries) => patchPendingFilters({ countries })}
-            onRoleCategoryChange={(roleCategory) => patchPendingFilters({ roleCategory })}
-            onSeniorityChange={(seniority) => patchPendingFilters({ seniority })}
-            onSalaryChange={(salaryMin, salaryMax, salaryByAgreement) =>
-              patchPendingFilters({ salaryMin, salaryMax, salaryByAgreement })
-            }
-          />
-          <div className="flex items-center justify-between gap-2">
-            <span className="shrink-0 whitespace-nowrap text-sm font-medium text-gray-700 dark:text-gray-300">
-              {regularJobs.length > 0
-                ? `${regularJobs.length} ${t.jobs.vacancies}`
-                : `${transformedJobs.length} ${t.jobs.vacancies}`}
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsSortModalOpen(true)}
-              className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-[14px] px-4 py-2.5 text-sm font-medium transition-colors",
-                isSortActive
-                  ? "bg-breneo-blue/10 text-breneo-blue"
-                  : "bg-white text-gray-700 hover:bg-gray-50 dark:bg-[#3A3A3A] dark:text-gray-200 dark:hover:bg-[#444]",
-              )}
-            >
-              <ChevronsUpDown className="h-4 w-4 shrink-0" />
-              <span>{t.jobs.sort}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Active Filters Section */}
-        {allFilters.length > 0 && (
-          <div className="mb-8">
-            <h2 className="text-lg font-bold mb-4">{t.jobs.activeFilters}</h2>
-            <div ref={filtersContainerRef} className="flex flex-wrap gap-2">
-              {allFilters.slice(0, visibleFilterCount).map((filter) => (
-                <div
-                  key={filter.id}
-                  className={cn(
-                    "flex items-center gap-2 px-4 py-2.5 rounded-[14px] transition-colors",
-                    PLATFORM_FILTER_CHIP_CLASS,
-                  )}
-                >
-                  <span className="text-sm font-medium whitespace-nowrap">
-                    {filter.label}
-                  </span>
-                  <button
-                    onClick={filter.onRemove}
-                    className="flex-shrink-0 hover:bg-gray-300 dark:hover:bg-gray-600 rounded-full p-0.5 transition-colors"
-                    aria-label={filter.ariaLabel}
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-            {shouldShowCount && allFilters.length > visibleFilterCount && (
-              <div className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                {allFilters.length - visibleFilterCount}+ filters
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Job List */}
-        {isLoading ? (
-          <div className="space-y-4">
-            {[...Array(6)].map((_, i) => (
-              <Card key={i}>
-                <CardContent className="p-4">
-                  <div className="animate-pulse">
-                    <div className="h-4 bg-gray-200 rounded w-1/4 mb-2"></div>
-                    <div className="h-6 bg-gray-200 rounded w-1/2 mb-4"></div>
-                    <div className="h-4 bg-gray-200 rounded w-full"></div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        ) : error ? (
-          <Card className="bg-red-50 dark:bg-red-950/20">
-            <CardContent className="p-6 text-center">
-              <p className="text-red-600">{t.jobs.errorLoading}</p>
-            </CardContent>
-          </Card>
-        ) : regularJobs.length === 0 ? (
-          <div className="text-center p-10 rounded-3xl text-muted-foreground bg-muted/30">
-            <img
-              src="/lovable-uploads/3dicons-travel-front-color.png"
-              alt="No data found"
-              className="mx-auto h-48 w-48 mb-4 object-contain"
-            />
-            <h4 className="text-lg font-semibold mb-2">{t.jobs.noJobs}</h4>
-            <p className="text-sm">{t.jobs.tryAdjustingFilters}</p>
-          </div>
-        ) : (
-          <div className="rounded-3xl bg-white dark:bg-[#242424] overflow-hidden divide-y divide-gray-200 dark:divide-gray-700">
-            {regularJobs.map((job) => (
-              <div
-                key={job.id}
-                className="group cursor-pointer transition-colors hover:bg-gray-50/50 dark:hover:bg-gray-800/30"
-                onClick={() => navigate(`/jobs/${encodeURIComponent(job.id)}`)}
-              >
-                <div
-                  className={
-                    isMobile ? "px-5 pt-5 pb-4 flex flex-col flex-grow" : "p-0"
-                  }
-                >
-                  {isMobile ? (
-                    <>
-                      <div className="flex items-start gap-3 mb-3">
-                        <CompanyLogo
-                          src={job.company_logo}
-                          companyName={job.company_name || job.company}
-                          className="h-10 w-10 rounded-full"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-semibold text-sm min-w-0">
-                            <CompanyNameLink
-                              name={job.company_name || job.company}
-                              className="font-semibold text-sm"
-                            />
-                          </h3>
-                          <p className="mt-0.5 text-xs text-gray-500 truncate">
-                            {job.location}
-                          </p>
-                        </div>
-                      </div>
-
-                      <h4 className="font-bold text-base mb-2 line-clamp-2 leading-6">
-                        {job.title}
-                      </h4>
-
-                      <JobListingMetaBadges
-                        className="mt-1"
-                        employmentType={job.employment_type}
-                        workArrangement={job.work_arrangement}
-                        salary={job.salary}
-                      />
-
-                      <div className="mt-5 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <RadialProgress
-                            value={job.matchPercentage ?? 0}
-                            size={40}
-                            strokeWidth={4}
-                            showLabel={false}
-                            percentageTextSize="sm"
-                            className="text-breneo-blue flex-shrink-0"
-                          />
-                          <span className="text-xs font-semibold text-gray-700 dark:text-gray-100 whitespace-nowrap">
-                            {getMatchQualityLabel(job.matchPercentage)}
-                          </span>
-                        </div>
-                        <Button
-                          variant="secondary"
-                          size="icon"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            saveJobMutation.mutate(job);
-                          }}
-                          aria-label={job.is_saved ? "Unsave job" : "Save job"}
-                          className={cn(
-                            "flex-shrink-0 bg-[#E6E7EB] hover:bg-[#E6E7EB]/90 dark:bg-[#3A3A3A] dark:hover:bg-[#4A4A4A] h-10 w-10",
-                            job.is_saved
-                              ? "text-breneo-blue bg-breneo-blue/10 hover:bg-breneo-blue/15 dark:bg-breneo-blue/20 dark:hover:bg-breneo-blue/30"
-                              : "text-black dark:text-white",
-                          )}
-                        >
-                          <Bookmark
-                            className={cn(
-                              "h-4 w-4 transition-colors",
-                              job.is_saved
-                                ? "text-breneo-blue fill-breneo-blue animate-heart-pop"
-                                : "text-black dark:text-white",
-                            )}
-                          />
-                        </Button>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex gap-4">
-                      {/* Left Section - Job Details (desktop) */}
-                      <div className="flex-1 p-4 min-w-0">
-                        <div className="flex items-start gap-4">
-                          <CompanyLogo
-                            src={job.company_logo}
-                            companyName={job.company_name || job.company}
-                            className="h-12 w-12"
-                          />
-
-                          {/* Job Info */}
-                          <div className="flex-1 min-w-0">
-                            <div className="mb-1 md:mb-2">
-                              <h3 className="font-normal text-sm text-gray-600 mb-1 min-w-0">
-                                <CompanyNameLink
-                                  name={job.company_name || job.company}
-                                  className="font-normal text-sm text-gray-600"
-                                />
-                              </h3>
-                              <h4 className="font-bold text-base md:text-lg mb-1 md:mb-2 line-clamp-2 md:line-clamp-3">
-                                {job.title}
-                              </h4>
-                            </div>
-
-                            {/* Desktop: All details in one row */}
-                            <div className="space-y-2">
-                              <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600">
-                                <div className="flex items-center gap-1.5">
-                                  <MapPin className="h-4 w-4" />
-                                  <span>{job.location}</span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                  <Clock className="h-4 w-4" />
-                                  <span>{job.employment_type}</span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                  <Briefcase className="h-4 w-4" />
-                                  <span>{job.work_arrangement}</span>
-                                </div>
-                                {job.salary ? (
-                                  <div className="flex items-center gap-1.5">
-                                    <span>{job.salary}</span>
-                                  </div>
-                                ) : null}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Right: default = match bar + text (stacked); hover = save button top right */}
-                      <div className="flex-shrink-0 py-4 pl-4 pr-14 relative w-24 min-h-[88px] flex flex-col items-center justify-center">
-                        {/* Default: matching bar with text under it, with padding, offset left from right edge */}
-                        <div className="flex flex-col items-center gap-2 px-2 transition-opacity duration-200 group-hover:opacity-0 group-hover:pointer-events-none">
-                          <RadialProgress
-                            value={job.matchPercentage ?? 0}
-                            size={48}
-                            strokeWidth={4}
-                            showLabel={false}
-                            percentageTextSize="md"
-                            className="flex-shrink-0 text-gray-400 dark:text-gray-500"
-                          />
-                          <span className="text-sm font-medium text-gray-800 dark:text-gray-200 whitespace-nowrap text-center">
-                            {getMatchQualityLabel(job.matchPercentage)}
-                          </span>
-                        </div>
-                        {/* Hover: save button in top right, same as other pages */}
-                        <Button
-                          variant="secondary"
-                          size="icon"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            saveJobMutation.mutate(job);
-                          }}
-                          aria-label={job.is_saved ? "Unsave job" : "Save job"}
-                          className={cn(
-                            "absolute top-4 right-4 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity duration-200 z-10 bg-[#E6E7EB] hover:bg-[#E6E7EB]/90 dark:bg-[#3A3A3A] dark:hover:bg-[#4A4A4A] h-10 w-10",
-                            job.is_saved
-                              ? "text-breneo-blue bg-breneo-blue/10 hover:bg-breneo-blue/15 dark:bg-breneo-blue/20 dark:hover:bg-breneo-blue/30"
-                              : "text-black dark:text-white",
-                          )}
-                        >
-                          <Bookmark
-                            className={cn(
-                              "h-4 w-4 transition-colors",
-                              job.is_saved
-                                ? "text-breneo-blue fill-breneo-blue animate-heart-pop"
-                                : "text-black dark:text-white",
-                            )}
-                          />
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {!isLoading && regularJobs.length > 0 ? (
-          <div className="py-8 text-center">
-            <p className="text-base font-semibold text-foreground">
-              You're all caught up! ✨
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              You've seen everything for now. Check back soon for new
-              opportunities.
-            </p>
-          </div>
-        ) : null}
-
-        <JobFilterModal
-          isOpen={isFilterModalOpen}
-          onClose={() => setFilterModalOpen(false)}
-          filters={tempFilters}
-          onFiltersChange={setTempFilters}
-          onApply={handleApplyFilters}
-          onClear={handleClearFilters}
-          userTopSkills={userTopSkills}
+    <>
+      <div className="mb-4 flex min-h-10 items-center justify-between gap-2">
+        <JobListHeading
+          title={t.jobs.allJobsTab}
+          count={isLoadingUserSkills || isLoading || error ? undefined : regularJobs.length}
         />
-
-        <JobSortModal
-          isOpen={isSortModalOpen}
-          onClose={() => setIsSortModalOpen(false)}
-          sortBy={sortBy}
-          postedWithin={postedWithin}
-          sortOptions={sortOptions}
-          postedOptions={postedOptions}
-          onApply={handleApplySort}
-        />
+        <button
+          type="button"
+          onClick={() => setIsSortModalOpen(true)}
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1.5 rounded-[14px] px-4 py-2.5 text-sm font-medium transition-colors",
+            isSortActive
+              ? "bg-breneo-blue/10 text-breneo-blue"
+              : "bg-white text-gray-700 hover:bg-gray-50 dark:bg-[#3A3A3A] dark:text-gray-200 dark:hover:bg-[#444]",
+          )}
+        >
+          <ChevronsUpDown className="h-4 w-4 shrink-0" />
+          <span>{t.jobs.sort}</span>
+        </button>
       </div>
-    </DashboardLayout>
+      {/* Active Filters Section */}
+      {allFilters.length > 0 && (
+        <div className="mb-8">
+          <h2 className="text-lg font-bold mb-4">{t.jobs.activeFilters}</h2>
+          <div ref={filtersContainerRef} className="flex flex-wrap gap-2">
+            {allFilters.slice(0, visibleFilterCount).map((filter) => (
+              <div
+                key={filter.id}
+                className={cn(
+                  "flex items-center gap-2 px-4 py-2.5 rounded-[14px] transition-colors",
+                  PLATFORM_FILTER_CHIP_CLASS,
+                )}
+              >
+                <span className="text-sm font-medium whitespace-nowrap">
+                  {filter.label}
+                </span>
+                <button
+                  onClick={filter.onRemove}
+                  className="flex-shrink-0 hover:bg-gray-300 dark:hover:bg-gray-600 rounded-full p-0.5 transition-colors"
+                  aria-label={filter.ariaLabel}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+          {shouldShowCount && allFilters.length > visibleFilterCount && (
+            <div className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+              {allFilters.length - visibleFilterCount}+ filters
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Job List */}
+      {isLoading ? (
+        <JobListSkeleton />
+      ) : error ? (
+        <Card className="bg-red-50 dark:bg-red-950/20">
+          <CardContent className="p-6 text-center">
+            <p className="text-red-600">{t.jobs.errorLoading}</p>
+          </CardContent>
+        </Card>
+      ) : regularJobs.length === 0 ? (
+        <div className="text-center p-10 rounded-3xl text-muted-foreground bg-muted/30">
+          <img
+            src="/lovable-uploads/3dicons-travel-front-color.png"
+            alt="No data found"
+            className="mx-auto h-48 w-48 mb-4 object-contain"
+          />
+          <h4 className="text-lg font-semibold mb-2">{t.jobs.noJobs}</h4>
+          <p className="text-sm">{t.jobs.tryAdjustingFilters}</p>
+        </div>
+      ) : (
+        <JobList jobs={regularJobs} />
+      )}
+
+      {!isLoading && regularJobs.length > 0 ? (
+        <div className="py-8 text-center">
+          <p className="text-base font-semibold text-foreground">
+            You're all caught up! ✨
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            You've seen everything for now. Check back soon for new
+            opportunities.
+          </p>
+        </div>
+      ) : null}
+
+      <JobSortModal
+        isOpen={isSortModalOpen}
+        onClose={() => setIsSortModalOpen(false)}
+        sortBy={sortBy}
+        postedWithin={postedWithin}
+        sortOptions={sortOptions}
+        postedOptions={postedOptions}
+        onApply={handleApplySort}
+      />
+    </>
   );
 };
 
-export default JobSearchResultsPage;
+export default JobsContent;

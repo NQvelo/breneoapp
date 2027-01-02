@@ -57,6 +57,7 @@ export interface GlassLensProps {
   height?: number;
   inset?: number;
   tint?: string;
+  opaque?: boolean;
   vibrant?: boolean;
   onChange?: (value: number) => void;
 }

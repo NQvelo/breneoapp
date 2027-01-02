@@ -338,6 +338,13 @@ export const en = {
   },
   // Jobs
   jobs: {
+    recommendedTab: "Recommended",
+    recommendedJobs: "Recommended Jobs",
+    allJobsTab: "All Jobs",
+    topMatchesEmptyTitle: "No personalized recommendations yet",
+    topMatchesEmptyDescription: "You can still explore active vacancies, even if they do not match your profile.",
+    topMatchesUnavailable: "Recommendations are temporarily unavailable",
+    browseAllJobs: "Browse all jobs",
     title: "Jobs",
     noJobs: "No jobs found",
     apply: "Apply",
